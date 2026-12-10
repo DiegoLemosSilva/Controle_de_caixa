@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+
+{% block title %}Lançar fiado - Controle de Caixa{% endblock %}
+
+{% block content %}
+<h1 class="h3 mb-3">Lançar fiado</h1>
+
+<p class="text-muted small">
+    Fiado é apenas controle do que o cliente deve. Receber o pagamento depois só abate a dívida;
+    para contar como dinheiro que entrou, lance o valor em
+    <a href="{% url 'revenues:dashboard' %}">Receitas</a>.
+</p>
+
+<form method="post" class="col-12 col-md-6 px-0">
+    {% csrf_token %}
+    {% if form.non_field_errors %}
+    <div class="alert alert-danger">{{ form.non_field_errors }}</div>
+    {% endif %}
+
+    <div class="mb-3">
+        <label class="form-label" for="{{ form.customer.id_for_label }}">{{ form.customer.label }}</label>
+        {{ form.customer }}
+        {% for error in form.customer.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+        {% if not form.fields.customer.queryset.exists %}
+        <div class="form-text">Nenhum cliente ativo. <a href="{% url 'customers:customer_create' %}">Cadastrar cliente</a>.</div>
+        {% endif %}
+    </div>
+    <div class="mb-3">
+        <label class="form-label" for="{{ form.date.id_for_label }}">{{ form.date.label }}</label>
+        {{ form.date }}
+        {% for error in form.date.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+    </div>
+    <div class="mb-3">
+        <label class="form-label" for="{{ form.amount.id_for_label }}">{{ form.amount.label }}</label>
+        {{ form.amount }}
+        {% for error in form.amount.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+    </div>
+    <div class="mb-3">
+        <label class="form-label" for="{{ form.description.id_for_label }}">{{ form.description.label }}</label>
+        {{ form.description }}
+        {% for error in form.description.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+    </div>
+
+    <button type="submit" class="btn btn-warning">Lançar fiado</button>
+    <a href="{% url 'customers:customer_list' %}" class="btn btn-link">Cancelar</a>
+</form>
+{% endblock %}

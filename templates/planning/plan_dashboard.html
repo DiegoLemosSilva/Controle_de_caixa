@@ -39,7 +39,7 @@
     <div class="col-12 col-lg-4">
         <div class="card border-success h-100">
             <div class="card-header bg-success text-white d-flex justify-content-between align-items-center">
-                <span class="fw-bold">Faturamento</span>
+                <span class="fw-bold">Receita líquida</span>
                 <button
                     type="button" class="btn btn-sm btn-light"
                     data-bs-toggle="modal" data-bs-target="#config-{{ revenue_indicator }}"
@@ -107,7 +107,7 @@
     <div class="col-12 col-lg-4">
         <div class="card border-primary h-100">
             <div class="card-header bg-primary text-white">
-                <span class="fw-bold">Receita (Faturamento &minus; Gastos)</span>
+                <span class="fw-bold">Resultado (Receita líquida &minus; Gastos)</span>
             </div>
             <div class="card-body">
                 <div class="row g-2 text-center mb-2">
@@ -131,7 +131,7 @@
                 </p>
                 {% endif %}
                 <p class="text-center small text-muted mb-0 mt-1">
-                    Calculado automaticamente a partir de Faturamento e Gastos.
+                    Calculado automaticamente a partir da Receita líquida e dos Gastos.
                 </p>
             </div>
         </div>
@@ -143,7 +143,7 @@
     <div class="modal-dialog">
         <div class="modal-content">
             <div class="modal-header bg-success text-white">
-                <h5 class="modal-title">Configurar metas - Faturamento</h5>
+                <h5 class="modal-title">Configurar metas - Receita líquida</h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
             </div>
             <div class="modal-body">
@@ -172,7 +172,7 @@
 {% elif selected_view == 'weekly' %}
     {% include "planning/_weekly_summary.html" %}
 {% else %}
-<!-- Tabela única: dia compartilhado entre Faturamento e Gastos -->
+<!-- Tabela única: dia compartilhado entre Receita líquida e Gastos -->
 <div class="card">
     <div class="card-body p-0">
         <div class="table-responsive">
@@ -181,7 +181,7 @@
                     <tr>
                         <th rowspan="2" class="align-middle">Dia</th>
                         <th rowspan="2" class="align-middle">Data</th>
-                        <th colspan="4" class="text-center bg-success-subtle">Faturamento</th>
+                        <th colspan="4" class="text-center bg-success-subtle">Receita líquida</th>
                         <th colspan="4" class="text-center bg-danger-subtle">Gastos</th>
                     </tr>
                     <tr>
@@ -201,7 +201,7 @@
                         <td class="text-capitalize">{{ row.date|date:"D" }}</td>
                         <td>{{ row.date|date:"d/m" }}</td>
 
-                        <!-- Faturamento -->
+                        <!-- Receita líquida -->
                         <td class="text-end">R$ {{ row.revenue.planned|floatformat:2 }}</td>
                         <td class="text-end">
                             {% if row.revenue.is_pending %}
@@ -226,7 +226,7 @@
                                 data-date="{{ row.date|date:'Y-m-d' }}"
                                 data-date-display="{{ row.date|date:'d/m' }}"
                                 data-planned="{{ row.revenue.planned|floatformat:2 }}"
-                                data-label="Faturamento"
+                                data-label="Receita líquida"
                             >
                                 Editar
                             </button>

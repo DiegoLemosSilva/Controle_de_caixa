@@ -17,10 +17,8 @@ urlpatterns = [
     ),
     path('logout/', auth_views.LogoutView.as_view(), name='logout'),
 
-    path('', include('apps.cash.urls')),
+    path('', include('apps.revenues.urls')),
     path('clientes/', include('apps.customers.urls')),
-    path('produtos/', include('apps.products.urls')),
-    path('vendas/', include('apps.sales.urls')),
     path('contas-a-pagar/', include('apps.payables.urls')),
     path('planejamento/', include('apps.planning.urls')),
     path('assistente/', include('apps.ai_assistant.urls')),

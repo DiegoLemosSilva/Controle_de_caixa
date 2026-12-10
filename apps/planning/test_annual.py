@@ -9,17 +9,9 @@ from django.urls import reverse
 from django.utils import timezone
 
 from apps.businesses.models import Business, BusinessOwner
-from apps.cash.models import CashCountAdjustment
-from apps.cash.services import (
-    close_cash_session,
-    daily_revenue,
-    expected_amount_for_method,
-    open_cash_session,
-    register_cash_count,
-    reopen_cash_session,
-)
 from apps.payables.models import Payable, PayablePayment
-from apps.sales.services import create_sale
+from apps.revenues.models import CardMachine
+from apps.revenues.services import cancel_revenue, create_revenue
 
 from .annual import build_annual_charts, build_annual_summary
 from .models import FinancialPlan
@@ -56,7 +48,7 @@ class AnnualSummaryTests(TestCase):
         self._payment(self.business, date(2024, 2, 29), '10.00', PayablePayment.STATUS_CANCELLED)
         self._payment(self.other, date(2024, 2, 29), '999.00')
 
-        with self.assertNumQueries(6):
+        with self.assertNumQueries(3):
             months = build_annual_summary(self.business, 2024, 2, today=date(2024, 2, 15))
         self.assertEqual(len(months), 12)
         february = months[1]
@@ -65,44 +57,32 @@ class AnnualSummaryTests(TestCase):
         self.assertEqual(february['expenses_planned'], Decimal('30.00'))
         self.assertEqual(february['expenses_actual'], Decimal('20.00'))
         self.assertEqual(february['net_planned'], Decimal('70.00'))
-        self.assertEqual(february['status'], 'Sem fechamento')
+        self.assertEqual(february['status'], 'Parcial')
+        self.assertEqual(months[0]['status'], 'Concluído')
         self.assertEqual(months[2]['status'], 'Futuro')
 
-    def test_revenue_matches_daily_calculation_and_reopening_removes_it(self):
-        open_cash_session(self.business, self.user, self.today, Decimal('50.00'))
-        create_sale(
-            business=self.business, user=self.user, total_amount=Decimal('100.00'),
-            payments=[
-                {'method': 'dinheiro', 'amount': Decimal('60.00')},
-                {'method': 'pix', 'amount': Decimal('40.00')},
-            ],
+    def test_revenue_actual_is_net_of_fees_and_ignores_cancelled_future_and_other_business(self):
+        machine = CardMachine.objects.create(
+            business=self.business, name='Stone',
+            debit_rate=Decimal('1.50'), credit_rate=Decimal('3.50'),
         )
-        for method in ['dinheiro', 'pix', 'debito', 'credito', 'outro']:
-            register_cash_count(
-                self.business, self.user, self.today, method,
-                expected_amount_for_method(self.business, self.today, method), '',
-            )
-        close_cash_session(self.business, self.user, self.today)
+        create_revenue(self.business, self.user, date(2024, 6, 10), 'pix', Decimal('50.00'))
+        create_revenue(
+            self.business, self.user, date(2024, 6, 12), 'credito', Decimal('100.00'),
+            machine=machine,
+        )
+        cancelled = create_revenue(
+            self.business, self.user, date(2024, 6, 11), 'dinheiro', Decimal('999.00')
+        )
+        cancel_revenue(cancelled, self.user)
+        create_revenue(self.business, self.user, date(2024, 6, 20), 'pix', Decimal('500.00'))
+        create_revenue(self.other, self.user, date(2024, 6, 10), 'pix', Decimal('777.00'))
 
-        annual = build_annual_summary(self.business, self.today.year, self.today.month)
-        month = annual[self.today.month - 1]
-        self.assertEqual(month['revenue_actual'], daily_revenue(self.business, self.today))
-        self.assertEqual(month['revenue_actual'], Decimal('100.00'))
-        self.assertIn(month['status'], ('Parcial', 'Concluído'))
+        months = build_annual_summary(self.business, 2024, 6, today=date(2024, 6, 15))
 
-        # Simula uma conferência histórica que deixou de corresponder ao esperado.
-        CashCountAdjustment.objects.filter(
-            business=self.business, date=self.today, payment_method='pix'
-        ).update(expected_amount=Decimal('999.00'))
-        month = build_annual_summary(self.business, self.today.year, self.today.month)[self.today.month - 1]
-        self.assertEqual(month['revenue_actual'], daily_revenue(self.business, self.today))
-        self.assertEqual(month['revenue_actual'], Decimal('60.00'))
-        self.assertEqual(month['status'], 'Parcial')
-
-        reopen_cash_session(self.business, self.user, self.today)
-        month = build_annual_summary(self.business, self.today.year, self.today.month)[self.today.month - 1]
-        self.assertEqual(month['revenue_actual'], Decimal('0.00'))
-        self.assertEqual(month['status'], 'Sem fechamento')
+        # 50,00 + 96,50 (100,00 menos 3,5%); a receita do dia 20 é futura.
+        self.assertEqual(months[5]['revenue_actual'], Decimal('146.50'))
+        self.assertEqual(months[4]['revenue_actual'], Decimal('0.00'))
 
     def test_dashboard_shows_annual_summary_when_selected(self):
         self.client.force_login(self.user)
@@ -116,10 +96,6 @@ class AnnualSummaryTests(TestCase):
         self.assertContains(response, 'data-orientation="vertical"', count=1)
         self.assertContains(response, 'data-orientation="horizontal"', count=3)
         self.assertContains(response, 'class="annual-chart__accessible-table"', count=4)
-        self.assertNotContains(response, 'Caixa parcial')
-        self.assertNotContains(response, 'Sem fechamento ou mês futuro')
-        self.assertNotContains(response, 'annual-chart__status-mark')
-        self.assertNotContains(response, 'annual-chart__table-scroll')
         self.assertContains(response, 'css/planning/annual.css')
         self.assertContains(response, 'js/vendor/echarts/echarts.min.js')
         self.assertContains(response, 'js/planning/annual_charts.js')
@@ -130,13 +106,12 @@ class AnnualSummaryTests(TestCase):
         self.assertIsNotNone(match)
         serialized = json.loads(match.group(1))
         self.assertEqual(len(serialized), 4)
-        self.assertTrue(serialized[0]['rows'][self.today.month - 1]['bars'][0]['pending'])
-        self.assertIsNone(serialized[0]['rows'][self.today.month - 1]['bars'][0]['value'])
         charts = response.context['annual_charts']
-        self.assertEqual(charts[0]['title'], 'Comparativo de faturamento e gastos')
+        self.assertEqual(charts[0]['title'], 'Comparativo de receita líquida e gastos')
         self.assertEqual(len(charts[0]['rows']), 12)
         current = response.context['annual_summary'][self.today.month - 1]
         self.assertEqual(current['revenue_planned'], response.context['revenue_summary']['total_planned'])
+        self.assertEqual(current['revenue_actual'], response.context['revenue_summary']['total_actual'])
         self.assertEqual(current['expenses_actual'], response.context['expenses_summary']['total_actual'])
 
     def test_other_views_do_not_load_chart_library(self):

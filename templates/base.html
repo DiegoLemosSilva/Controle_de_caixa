@@ -22,7 +22,7 @@
     {% if user.is_authenticated %}
     <nav class="navbar navbar-expand-lg navbar-dark bg-dark">
         <div class="container-fluid">
-            <a class="navbar-brand" href="{% url 'cash:dashboard' %}">Controle de Caixa</a>
+            <a class="navbar-brand" href="{% url 'revenues:dashboard' %}">Controle de Caixa</a>
             <button
                 class="navbar-toggler" type="button"
                 data-bs-toggle="collapse" data-bs-target="#mainNav"
@@ -33,17 +33,11 @@
             <div class="collapse navbar-collapse" id="mainNav">
                 <ul class="navbar-nav me-auto">
                     <li class="nav-item">
-                        <a class="nav-link" href="{% url 'cash:dashboard' %}">Caixa</a>
+                        <a class="nav-link" href="{% url 'revenues:dashboard' %}">Receitas</a>
                     </li>
                     {% if not is_operator %}
                     <li class="nav-item">
-                        <a class="nav-link" href="{% url 'sales:sale_list' %}">Vendas</a>
-                    </li>
-                    <li class="nav-item">
                         <a class="nav-link" href="{% url 'customers:customer_list' %}">Clientes</a>
-                    </li>
-                    <li class="nav-item">
-                        <a class="nav-link" href="{% url 'products:product_list' %}">Produtos</a>
                     </li>
                     <li class="nav-item">
                         <a class="nav-link" href="{% url 'payables:payable_list' %}">Contas a pagar</a>
@@ -59,19 +53,6 @@
                 <span class="navbar-text text-light me-3">
                     {% if active_business %}{{ active_business.name }}{% endif %}
                 </span>
-                {% if open_cash_session %}
-                <a
-                    href="{% url 'cash:dashboard' %}?date={{ open_cash_session.date|date:'Y-m-d' }}"
-                    class="badge bg-success text-decoration-none me-3"
-                    title="Ir para o dia com o caixa aberto"
-                >
-                    🟢 Caixa aberto: {{ open_cash_session.date|date:"d/m/Y" }}
-                </a>
-                {% else %}
-                <span class="badge bg-secondary me-3" title="Nenhum caixa aberto no momento">
-                    Nenhum caixa aberto
-                </span>
-                {% endif %}
                 <form method="post" action="{% url 'logout' %}" class="d-flex">
                     {% csrf_token %}
                     <button class="btn btn-outline-light btn-sm" type="submit">Sair</button>
@@ -94,9 +75,11 @@
 
     {% if user.is_authenticated %}
     <nav class="mobile-nav" aria-label="Atalhos principais">
-        <a href="{% url 'cash:dashboard' %}" class="mobile-nav__item"><span aria-hidden="true">⌂</span>Caixa</a>
-        <a href="{% url 'sales:sale_create' %}" class="mobile-nav__item"><span aria-hidden="true">＋</span>Venda</a>
-        <a href="{% url 'sales:comanda_create' %}" class="mobile-nav__item"><span aria-hidden="true">▤</span>Comanda</a>
+        <a href="{% url 'revenues:dashboard' %}" class="mobile-nav__item"><span aria-hidden="true">＋</span>Receitas</a>
+        {% if not is_operator %}
+        <a href="{% url 'customers:receivable_quick_create' %}" class="mobile-nav__item"><span aria-hidden="true">✎</span>Fiado</a>
+        <a href="{% url 'payables:payable_list' %}" class="mobile-nav__item"><span aria-hidden="true">▤</span>Contas</a>
+        {% endif %}
         <button class="mobile-nav__item" type="button" data-bs-toggle="offcanvas" data-bs-target="#mobileMenu" aria-controls="mobileMenu"><span aria-hidden="true">☰</span>Menu</button>
     </nav>
     <div class="offcanvas offcanvas-end" tabindex="-1" id="mobileMenu" aria-labelledby="mobileMenuTitle">
@@ -106,11 +89,9 @@
         </div>
         <div class="offcanvas-body mobile-menu">
             {% if active_business %}<p class="text-muted">{{ active_business.name }}</p>{% endif %}
-            <a href="{% url 'cash:dashboard' %}">Caixa e comandas abertas</a>
+            <a href="{% url 'revenues:dashboard' %}">Receitas</a>
             {% if not is_operator %}
-            <a href="{% url 'sales:sale_list' %}">Vendas</a>
             <a href="{% url 'customers:customer_list' %}">Clientes</a>
-            <a href="{% url 'products:product_list' %}">Produtos</a>
             <a href="{% url 'payables:payable_list' %}">Contas a pagar</a>
             <a href="{% url 'planning:plan_dashboard' %}">Planejamento</a>
             <a href="{% url 'ai_assistant:analysis_list' %}">Assistente IA</a>

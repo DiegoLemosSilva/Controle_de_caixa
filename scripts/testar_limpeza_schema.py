@@ -33,13 +33,11 @@ from django.utils import timezone
 
 from apps.ai_assistant.models import AIInteraction
 from apps.businesses.models import Business, BusinessOwner
-from apps.cash.models import CashCountAdjustment, CashSession, CashSessionEvent
 from apps.customers.models import Customer
 from apps.payables.models import Payable, PayablePayment
 from apps.planning.models import FinancialPlan
-from apps.products.models import Product
 from apps.receivables.models import Receivable, ReceivablePayment
-from apps.sales.models import Comanda, ComandaItem, ComandaPayment, Sale, SalePayment
+from apps.revenues.models import CardMachine, Revenue
 
 schema = 'teste_limpeza_' + uuid.uuid4().hex
 script = (ROOT / 'sql' / 'limpeza_empresa.sql').read_text(encoding='utf-8')
@@ -72,33 +70,28 @@ with transaction.atomic():
     BusinessOwner.objects.create(user=user_b, business=business_b)
     customer_a = Customer.objects.create(business=business_a, name='Cliente A')
     customer_b = Customer.objects.create(business=business_b, name='Cliente B')
-    sale_a = Sale.objects.create(
-        business=business_a, customer=customer_a, created_by=user_a,
-        total_amount=Decimal('10.00'), sold_at=timezone.now(),
-    )
-    receivable = Receivable.objects.create(
-        business=business_a, customer=customer_a, sale=sale_a,
-        original_amount=Decimal('5.00'),
-    )
     now = timezone.now()
     today = timezone.localdate()
+    receivable = Receivable.objects.create(
+        business=business_a, customer=customer_a, date=today,
+        original_amount=Decimal('5.00'),
+    )
+    machine_a = CardMachine.objects.create(
+        business=business_a, name='Maquininha fictícia',
+        debit_rate=Decimal('1.50'), credit_rate=Decimal('3.50'),
+    )
+    revenue_a = Revenue.objects.create(
+        business=business_a, date=today, method='pix', gross_amount=Decimal('10.00'),
+        net_amount=Decimal('10.00'), created_by=user_a,
+    )
     records = [
-        SalePayment.objects.create(sale=sale_a, method='pix', amount=Decimal('5'), received_at=now),
         ReceivablePayment.objects.create(receivable=receivable, method='pix', amount=Decimal('2'), paid_at=now, received_by=user_a),
-        Product.objects.create(business=business_a, name='Produto fictício', price=Decimal('10')),
-        FinancialPlan.objects.create(business=business_a, indicator='sales', date=today, planned_amount=Decimal('10')),
+        revenue_a,
+        FinancialPlan.objects.create(business=business_a, indicator=FinancialPlan.INDICATOR_REVENUE, date=today, planned_amount=Decimal('10')),
         AIInteraction.objects.create(business=business_a, user=user_a, prompt='Fictício'),
-        CashCountAdjustment.objects.create(business=business_a, date=today, payment_method='pix', expected_amount=Decimal('0'), counted_amount=Decimal('0'), reason='Teste', created_by=user_a),
     ]
-    comanda = Comanda.objects.create(business=business_a, customer=customer_a, sale=sale_a, opened_by=user_a)
-    records.extend([
-        ComandaItem.objects.create(comanda=comanda, description='Fictício', quantity=1, unit_price=Decimal('10')),
-        ComandaPayment.objects.create(comanda=comanda, method='pix', amount=Decimal('10'), received_by=user_a),
-    ])
     payable = Payable.objects.create(business=business_a, description='Fictício', original_amount=Decimal('10'), due_date=today, created_by=user_a)
     records.append(PayablePayment.objects.create(payable=payable, amount=Decimal('5'), method='pix', paid_at=now, paid_by=user_a))
-    cash_session = CashSession.objects.create(business=business_a, date=today, opening_amount=Decimal('0'), opened_at=now, opened_by=user_a)
-    records.append(CashSessionEvent.objects.create(session=cash_session, event_type='opened', performed_by=user_a))
     group = Group.objects.create(name='Grupo fictício')
     user_a.groups.add(group)
     session_a = SessionStore()
@@ -108,9 +101,9 @@ with transaction.atomic():
     session_b = SessionStore()
     session_b['_auth_user_id'] = str(user_b.pk)
     session_b.save()
-    sale_b = Sale.objects.create(
-        business=business_b, customer=customer_b, created_by=user_a,
-        total_amount=Decimal('10.00'), sold_at=timezone.now(),
+    revenue_b = Revenue.objects.create(
+        business=business_b, date=today, method='pix', gross_amount=Decimal('10.00'),
+        net_amount=Decimal('10.00'), created_by=user_a,
     )
     content_type = ContentType.objects.create(app_label='businesses', model='business')
     LogEntry.objects.create(
@@ -153,7 +146,7 @@ with transaction.atomic():
                 cursor.execute('DELETE FROM customers_customer WHERE id = %s', [customer_a.pk])
                 cursor.execute('SET CONSTRAINTS ALL IMMEDIATE')
     except IntegrityError:
-        print('OK: exclusão isolada de cliente com venda foi bloqueada.')
+        print('OK: exclusão isolada de cliente com fiado foi bloqueada.')
     else:
         raise AssertionError('A exclusão isolada do cliente deveria ser bloqueada.')
 
@@ -171,9 +164,9 @@ with transaction.atomic():
 
     assert Business.objects.filter(pk=business_a.pk).exists()
     assert User.objects.filter(pk=user_a.pk).exists()
-    assert Receivable.objects.filter(sale=sale_a).exists()
+    assert Receivable.objects.filter(customer=customer_a).exists()
 
-    Sale.objects.filter(pk=sale_b.pk).update(created_by=user_b)
+    Revenue.objects.filter(pk=revenue_b.pk).update(created_by=user_b)
     customer_type = ContentType.objects.create(app_label='customers', model='customer')
     own_orphan_log = LogEntry.objects.create(
         user=user_a, content_type=customer_type, object_id='999999998',
@@ -221,16 +214,16 @@ with transaction.atomic():
     assert not Business.objects.filter(pk=business_a.pk).exists()
     assert not User.objects.filter(pk=user_a.pk).exists()
     assert not Customer.objects.filter(pk=customer_a.pk).exists()
-    assert not Sale.objects.filter(pk=sale_a.pk).exists()
-    assert not Receivable.objects.filter(sale_id=sale_a.pk).exists()
-    for record in records + [comanda, payable, cash_session]:
+    assert not Receivable.objects.filter(customer_id=customer_a.pk).exists()
+    assert not CardMachine.objects.filter(pk=machine_a.pk).exists()
+    for record in records + [payable]:
         assert not type(record).objects.filter(pk=record.pk).exists(), type(record).__name__
     assert Group.objects.filter(pk=group.pk).exists()
     assert not LogEntry.objects.filter(content_type=content_type, object_id=str(business_a.pk)).exists()
     assert Business.objects.filter(pk=business_b.pk).exists()
     assert User.objects.filter(pk=user_b.pk).exists()
     assert Customer.objects.filter(pk=customer_b.pk).exists()
-    assert Sale.objects.filter(pk=sale_b.pk).exists()
+    assert Revenue.objects.filter(pk=revenue_b.pk).exists()
     assert Session.objects.filter(session_key=session_a.session_key).exists()
     assert Session.objects.filter(session_key=session_b.session_key).exists()
     assert LogEntry.objects.filter(pk=orphan_log.pk).exists()

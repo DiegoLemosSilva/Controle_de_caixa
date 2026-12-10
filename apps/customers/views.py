@@ -5,16 +5,17 @@ from django.contrib import messages
 from django.core.exceptions import ValidationError
 from django.urls import reverse_lazy
 from django.utils import timezone
-from django.views.generic import CreateView, DetailView, ListView, UpdateView
+from django.shortcuts import redirect
+from django.views.generic import CreateView, DetailView, ListView, TemplateView, UpdateView
 
 from apps.businesses.mixins import BusinessRequiredMixin
 from apps.core.constants import PAYMENT_METHOD_CHOICES
 from apps.receivables.models import Receivable, ReceivablePayment
-from apps.receivables.services import register_customer_payment
+from apps.receivables.services import create_receivable, register_customer_payment
 
 from .forms import CustomerForm
 from .models import Customer
-from .services import credit_balances
+from .services import credit_balances, projected_credit
 
 
 class ReceivablePaymentForm(forms.Form):
@@ -41,6 +42,88 @@ class ReceivablePaymentForm(forms.Form):
         choices=PAYMENT_METHOD_CHOICES,
         widget=forms.Select(attrs={'class': 'form-select'}),
     )
+
+
+class ReceivableCreateForm(forms.Form):
+    """Lançamento direto de fiado: data, valor e descrição."""
+
+    date = forms.DateField(
+        label='Data do fiado',
+        widget=forms.DateInput(attrs={'class': 'form-control', 'type': 'date'}),
+        initial=timezone.localdate,
+    )
+    amount = forms.DecimalField(
+        label='Valor',
+        max_digits=12, decimal_places=2, min_value=Decimal('0.01'),
+        widget=forms.NumberInput(attrs={'class': 'form-control', 'step': '0.01', 'min': '0.01'}),
+    )
+    description = forms.CharField(
+        label='Descrição',
+        max_length=255, required=False,
+        widget=forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Ex.: compras do dia 10'}),
+    )
+
+
+def _warn_if_over_credit_limit(request, customer, business):
+    """Avisa (sem bloquear) quando o fiado ultrapassa o limite do cliente."""
+    limit = customer.credit_limit
+    if limit is not None and projected_credit(customer, credit_balances(business)) > limit:
+        messages.warning(
+            request,
+            f'O limite de fiado de {customer.name} foi ultrapassado '
+            f'(limite: R$ {limit}). O lançamento foi registrado.',
+        )
+
+
+class ReceivableQuickForm(ReceivableCreateForm):
+    """Lançamento rápido de fiado: escolhe o cliente (ativo, da própria empresa)."""
+
+    field_order = ['customer', 'date', 'amount', 'description']
+
+    customer = forms.ModelChoiceField(
+        label='Cliente',
+        queryset=Customer.objects.none(),
+        empty_label='Selecione o cliente',
+        widget=forms.Select(attrs={'class': 'form-select'}),
+    )
+
+    def __init__(self, *args, business, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['customer'].queryset = Customer.objects.filter(
+            business=business, is_active=True
+        ).order_by('name')
+
+
+class ReceivableQuickCreateView(BusinessRequiredMixin, TemplateView):
+    """Tela de atalho para lançar fiado escolhendo o cliente."""
+
+    template_name = 'customers/receivable_quick_form.html'
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context['form'] = kwargs.get('form') or ReceivableQuickForm(business=self.business)
+        return context
+
+    def post(self, request, *args, **kwargs):
+        form = ReceivableQuickForm(request.POST, business=self.business)
+        if not form.is_valid():
+            messages.error(request, 'Dados do fiado inválidos. Revise o formulário.')
+            return self.render_to_response(self.get_context_data(form=form))
+        customer = form.cleaned_data['customer']
+        try:
+            create_receivable(
+                self.business,
+                customer,
+                form.cleaned_data['amount'],
+                form.cleaned_data['date'],
+                form.cleaned_data['description'],
+            )
+        except ValidationError as exc:
+            messages.error(request, ' '.join(exc.messages))
+            return self.render_to_response(self.get_context_data(form=form))
+        messages.success(request, f'Fiado lançado para {customer.name}.')
+        _warn_if_over_credit_limit(request, customer, self.business)
+        return redirect('customers:customer_detail', pk=customer.pk)
 
 
 class CustomerListView(BusinessRequiredMixin, ListView):
@@ -110,6 +193,7 @@ class CustomerDetailView(BusinessRequiredMixin, DetailView):
         ).order_by('-created_at')
         context['receivables'] = receivables
         context['payment_form'] = ReceivablePaymentForm()
+        context['receivable_form'] = ReceivableCreateForm()
         context['open_balance'] = self.object.open_balance()
         context['has_open_receivable'] = receivables.filter(
             status=Receivable.STATUS_OPEN
@@ -141,6 +225,25 @@ class CustomerDetailView(BusinessRequiredMixin, DetailView):
 
     def post(self, request, *args, **kwargs):
         self.object = self.get_object()
+
+        if 'add_receivable' in request.POST:
+            receivable_form = ReceivableCreateForm(request.POST)
+            if receivable_form.is_valid():
+                try:
+                    create_receivable(
+                        self.business,
+                        self.object,
+                        receivable_form.cleaned_data['amount'],
+                        receivable_form.cleaned_data['date'],
+                        receivable_form.cleaned_data['description'],
+                    )
+                    messages.success(request, 'Fiado lançado com sucesso.')
+                    _warn_if_over_credit_limit(request, self.object, self.business)
+                except ValidationError as exc:
+                    messages.error(request, ' '.join(exc.messages))
+            else:
+                messages.error(request, 'Dados do fiado inválidos.')
+            return self.get(request, *args, **kwargs)
 
         form = ReceivablePaymentForm(request.POST)
         if form.is_valid():

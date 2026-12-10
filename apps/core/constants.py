@@ -18,11 +18,3 @@ PAYMENT_METHOD_CHOICES = [
     (PAYMENT_METHOD_CREDIT, 'Cartão de crédito'),
     (PAYMENT_METHOD_OTHER, 'Outro'),
 ]
-
-# Usado apenas em contextos que precisam oferecer "Fiado" como uma opção
-# de pagamento ao lado das formas normais (ex: pagamentos parciais de
-# comanda). Os indicadores financeiros (Vendas, Recebimentos) continuam
-# tratando Fiado separadamente das demais formas de pagamento.
-COMANDA_PAYMENT_METHOD_CHOICES = PAYMENT_METHOD_CHOICES + [
-    (PAYMENT_METHOD_FIADO, 'Fiado'),
-]

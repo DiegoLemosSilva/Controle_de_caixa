@@ -12,7 +12,6 @@ class Migration(migrations.Migration):
     dependencies = [
         ('businesses', '0001_initial'),
         ('customers', '0001_initial'),
-        ('sales', '0001_initial'),
         migrations.swappable_dependency(settings.AUTH_USER_MODEL),
     ]
 
@@ -23,16 +22,17 @@ class Migration(migrations.Migration):
                 ('id', models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
                 ('created_at', models.DateTimeField(auto_now_add=True, verbose_name='Criado em')),
                 ('updated_at', models.DateTimeField(auto_now=True, verbose_name='Atualizado em')),
+                ('date', models.DateField(verbose_name='Data do fiado')),
+                ('description', models.CharField(blank=True, max_length=255, verbose_name='Descrição')),
                 ('original_amount', models.DecimalField(decimal_places=2, max_digits=12, verbose_name='Valor original')),
                 ('status', models.CharField(choices=[('open', 'Em aberto'), ('paid', 'Pago'), ('cancelled', 'Cancelado')], default='open', max_length=20, verbose_name='Situação')),
                 ('business', models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, related_name='receivables', to='businesses.business', verbose_name='Empresa')),
                 ('customer', models.ForeignKey(on_delete=django.db.models.deletion.PROTECT, related_name='receivables', to='customers.customer', verbose_name='Cliente')),
-                ('sale', models.ForeignKey(on_delete=django.db.models.deletion.PROTECT, related_name='receivables', to='sales.sale', verbose_name='Venda de origem')),
             ],
             options={
                 'verbose_name': 'Recebível (fiado)',
                 'verbose_name_plural': 'Recebíveis (fiado)',
-                'ordering': ['-created_at'],
+                'ordering': ['-date', '-created_at'],
             },
         ),
         migrations.CreateModel(

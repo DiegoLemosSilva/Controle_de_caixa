@@ -1,0 +1,152 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Receitas - Controle de Caixa{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+    <h1 class="h3 mb-0">Receitas</h1>
+    {% if not is_operator %}
+    <a href="{% url 'revenues:machine_list' %}" class="btn btn-outline-secondary btn-sm">Maquininhas</a>
+    {% endif %}
+</div>
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <a class="btn btn-outline-secondary btn-sm" href="?year={{ previous_year }}&month={{ previous_month }}">&laquo; Anterior</a>
+    <h2 class="h5 mb-0">{{ month_label }} de {{ year }}</h2>
+    <a class="btn btn-outline-secondary btn-sm" href="?year={{ next_year }}&month={{ next_month }}">Próximo &raquo;</a>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-12 col-md-4">
+        <div class="card"><div class="card-body">
+            <div class="text-muted small">Bruto do mês</div>
+            <div class="h4 mb-0">R$ {{ month_totals.gross|floatformat:2 }}</div>
+        </div></div>
+    </div>
+    <div class="col-12 col-md-4">
+        <div class="card"><div class="card-body">
+            <div class="text-muted small">Taxas do mês</div>
+            <div class="h4 mb-0 text-danger">R$ {{ month_totals.fee|floatformat:2 }}</div>
+        </div></div>
+    </div>
+    <div class="col-12 col-md-4">
+        <div class="card"><div class="card-body">
+            <div class="text-muted small">Líquido do mês</div>
+            <div class="h4 mb-0 text-success">R$ {{ month_totals.net|floatformat:2 }}</div>
+        </div></div>
+    </div>
+</div>
+
+<div class="card mb-4">
+    <div class="card-header">Lançar receita</div>
+    <div class="card-body">
+        <form method="post" action="{% url 'revenues:revenue_create' %}" id="revenue-form">
+            {% csrf_token %}
+            <div class="row g-3">
+                <div class="col-12 col-md-3">
+                    <label class="form-label" for="{{ form.date.id_for_label }}">{{ form.date.label }}</label>
+                    {{ form.date }}
+                </div>
+                <div class="col-12 col-md-3">
+                    <label class="form-label" for="{{ form.method.id_for_label }}">{{ form.method.label }}</label>
+                    {{ form.method }}
+                </div>
+                <div class="col-12 col-md-3" id="machine-group">
+                    <label class="form-label" for="{{ form.machine.id_for_label }}">{{ form.machine.label }}</label>
+                    {{ form.machine }}
+                    {% if not has_machines %}
+                    <div class="form-text">Cadastre uma maquininha para lançar cartão.</div>
+                    {% endif %}
+                </div>
+                <div class="col-12 col-md-3">
+                    <label class="form-label" for="{{ form.gross_amount.id_for_label }}">{{ form.gross_amount.label }}</label>
+                    {{ form.gross_amount }}
+                </div>
+                <div class="col-12 col-md-9">
+                    <label class="form-label" for="{{ form.description.id_for_label }}">{{ form.description.label }}</label>
+                    {{ form.description }}
+                </div>
+                <div class="col-12 col-md-3 d-flex align-items-end">
+                    <button type="submit" class="btn btn-primary w-100">Lançar</button>
+                </div>
+            </div>
+            <p class="mt-3 mb-0 text-muted" id="revenue-preview" aria-live="polite"></p>
+        </form>
+    </div>
+</div>
+
+<h2 class="h5">Por forma de recebimento</h2>
+<div class="table-responsive mb-4">
+    <table class="table table-sm align-middle">
+        <thead><tr><th>Forma</th><th class="text-end">Bruto</th><th class="text-end">Taxa</th><th class="text-end">Líquido</th></tr></thead>
+        <tbody>
+            {% for row in method_totals %}
+            <tr>
+                <td>{{ row.label }}</td>
+                <td class="text-end">R$ {{ row.gross|floatformat:2 }}</td>
+                <td class="text-end">R$ {{ row.fee|floatformat:2 }}</td>
+                <td class="text-end">R$ {{ row.net|floatformat:2 }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+<h2 class="h5">Lançamentos por dia</h2>
+{% for group in groups %}
+<div class="card mb-3">
+    <div class="card-header d-flex justify-content-between flex-wrap gap-2">
+        <strong>{{ group.date|date:"d/m/Y" }}</strong>
+        <span class="small">
+            Bruto R$ {{ group.totals.gross|floatformat:2 }} ·
+            Taxa R$ {{ group.totals.fee|floatformat:2 }} ·
+            <strong>Líquido R$ {{ group.totals.net|floatformat:2 }}</strong>
+        </span>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-sm mb-0 align-middle">
+            <thead>
+                <tr>
+                    <th>Forma</th><th>Maquininha</th>
+                    <th class="text-end">Bruto</th><th class="text-end">Taxa</th>
+                    <th class="text-end">Líquido</th><th>Situação</th><th></th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for revenue in group.revenues %}
+                <tr {% if revenue.is_cancelled %}class="text-muted text-decoration-line-through"{% endif %}>
+                    <td>{{ revenue.get_method_display }}{% if revenue.description %}<div class="small text-muted">{{ revenue.description }}</div>{% endif %}</td>
+                    <td>{{ revenue.machine.name|default:"—" }}</td>
+                    <td class="text-end">R$ {{ revenue.gross_amount|floatformat:2 }}</td>
+                    <td class="text-end">R$ {{ revenue.fee_amount|floatformat:2 }}{% if revenue.is_card %} ({{ revenue.fee_rate|floatformat:2 }}%){% endif %}</td>
+                    <td class="text-end">R$ {{ revenue.net_amount|floatformat:2 }}</td>
+                    <td>{% if revenue.is_cancelled %}<span class="badge bg-secondary">Cancelada</span>{% else %}<span class="badge bg-success">Ativa</span>{% endif %}</td>
+                    <td class="text-end">
+                        {% if not revenue.is_cancelled and not is_operator %}
+                        <form method="post" action="{% url 'revenues:revenue_cancel' revenue.pk %}" class="js-confirm-cancel">
+                            {% csrf_token %}
+                            <button type="submit" class="btn btn-sm btn-outline-danger">Cancelar</button>
+                        </form>
+                        {% elif revenue.is_cancelled and not is_operator %}
+                        <form method="post" action="{% url 'revenues:revenue_delete' revenue.pk %}" class="js-confirm-delete">
+                            {% csrf_token %}
+                            <button type="submit" class="btn btn-sm btn-danger">Excluir</button>
+                        </form>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% empty %}
+<p class="text-muted">Nenhuma receita lançada neste mês.</p>
+{% endfor %}
+{% endblock %}
+
+{% block extra_scripts %}
+{{ machines_rates|json_script:"machines-rates" }}
+<script src="{% static 'js/revenues/revenue_form.js' %}" defer></script>
+{% endblock %}

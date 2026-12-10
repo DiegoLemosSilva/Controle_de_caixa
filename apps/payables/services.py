@@ -1,18 +1,14 @@
 """
 Regras de negócio para pagamento de contas a pagar.
 
-Contas a pagar não dependem da sessão de caixa diária (abertura/
-fechamento de caixa): são compromissos financeiros próprios, sem
-relação com o fluxo de vendas e recebimentos do dia, portanto seus
-pagamentos não são bloqueados por um caixa fechado em determinada data.
+Não existe mais fechamento de dia: pagamentos podem ser registrados em
+qualquer data.
 
 O Planejamento financeiro (meta de Gastos) é alimentado exclusivamente
 pela tela de Planejamento, nunca automaticamente a partir do pagamento
-de uma conta. O valor "Realizado" do indicador Gastos no Planejamento
-já é calculado a partir dos registros de PayablePayment pela data em
-que o pagamento foi efetivamente registrado (ver apps.cash.services.
-paid_expenses_total), sem nenhuma necessidade de duplicar esse cálculo
-aqui.
+de uma conta. O valor "Realizado" do indicador Gastos é calculado a
+partir dos registros de PayablePayment (ver apps.revenues.services.
+paid_expenses_total), sem necessidade de duplicar esse cálculo aqui.
 """
 
 from decimal import Decimal

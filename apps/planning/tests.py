@@ -134,75 +134,52 @@ class PlanningServiceTests(TestCase):
                 )
 
 
-class DailyRevenueTests(TestCase):
+class RevenueActualsTests(TestCase):
     """
-    Garante o cálculo do Faturamento real: soma dos valores conferidos
-    por forma de pagamento no fechamento do caixa, subtraindo o valor de
-    abertura apenas da parcela em dinheiro. Pendente se o caixa não
-    estiver fechado.
+    O realizado do Planejamento vem do valor LÍQUIDO das Receitas ativas:
+    dias até hoje sem lançamento valem zero, dias futuros ficam pendentes
+    e receitas canceladas ou de outra empresa não entram.
     """
 
     def setUp(self):
-        from django.contrib.auth import get_user_model
-
-        from apps.businesses.models import BusinessOwner
-        from apps.cash.services import close_cash_session, open_cash_session, register_cash_count
-        from apps.sales.services import create_sale
-
-        User = get_user_model()
+        from apps.revenues.models import CardMachine
 
         self.business = Business.objects.create(name='Empresa Teste')
+        self.other = Business.objects.create(name='Outra')
         self.user = User.objects.create_user(username='operador', password='senha12345')
         BusinessOwner.objects.create(user=self.user, business=self.business)
-
-        self.open_cash_session = open_cash_session
-        self.close_cash_session = close_cash_session
-        self.register_cash_count = register_cash_count
-        self.create_sale = create_sale
-
-    def test_daily_revenue_is_none_when_session_not_closed(self):
-        from django.utils import timezone
-
-        from apps.cash.services import daily_revenue
-
-        today = timezone.localdate()
-        self.open_cash_session(self.business, self.user, today, Decimal('50.00'))
-
-        self.assertIsNone(daily_revenue(self.business, today))
-
-    def test_daily_revenue_subtracts_opening_amount_only_from_cash(self):
-        from django.utils import timezone
-
-        from apps.cash.services import all_methods_checked, daily_revenue, expected_amount_for_method
-
-        today = timezone.localdate()
-        self.open_cash_session(self.business, self.user, today, Decimal('50.00'))
-
-        self.create_sale(
-            business=self.business,
-            user=self.user,
-            total_amount=Decimal('100.00'),
-            payments=[
-                {'method': 'dinheiro', 'amount': Decimal('60.00')},
-                {'method': 'pix', 'amount': Decimal('40.00')},
-            ],
+        self.machine = CardMachine.objects.create(
+            business=self.business, name='Stone',
+            debit_rate=Decimal('1.50'), credit_rate=Decimal('3.50'),
         )
 
-        for method in ['dinheiro', 'pix', 'debito', 'credito', 'outro']:
-            self.register_cash_count(
-                business=self.business,
-                user=self.user,
-                date=today,
-                payment_method=method,
-                counted_amount=expected_amount_for_method(self.business, today, method),
-                reason='Conferência de teste',
-            )
+    def test_actual_uses_net_amount_and_ignores_cancelled_and_other_business(self):
+        from apps.planning.views import _revenue_actuals_by_date
+        from apps.revenues.services import cancel_revenue, create_revenue
 
-        self.close_cash_session(self.business, self.user, today)
+        today = timezone.localdate()
+        create_revenue(self.business, self.user, today, 'pix', Decimal('50.00'))
+        create_revenue(
+            self.business, self.user, today, 'credito', Decimal('100.00'), machine=self.machine
+        )
+        cancelled = create_revenue(self.business, self.user, today, 'dinheiro', Decimal('999.00'))
+        cancel_revenue(cancelled, self.user)
+        create_revenue(self.other, self.user, today, 'pix', Decimal('777.00'))
 
-        # Dinheiro conferido = 60 (vendas) + 50 (abertura) = 110; menos a
-        # abertura (50) = 60. Pix conferido = 40. Total = 100.
-        self.assertEqual(daily_revenue(self.business, today), Decimal('100.00'))
+        actuals = _revenue_actuals_by_date(self.business, today.year, today.month)
+
+        # 50,00 (Pix) + 96,50 (100,00 menos 3,5% de taxa) = 146,50
+        self.assertEqual(actuals[today], Decimal('146.50'))
+
+    def test_days_without_revenue_are_zero_and_future_days_are_pending(self):
+        from apps.planning.views import _revenue_actuals_by_date
+
+        today = timezone.localdate()
+        actuals = _revenue_actuals_by_date(self.business, today.year, today.month)
+
+        self.assertEqual(actuals[today], Decimal('0.00'))
+        self.assertEqual(actuals[today.replace(day=1)], Decimal('0.00'))
+        self.assertTrue(all(day <= today for day in actuals))
 
 
 class PlanDashboardViewTests(TestCase):

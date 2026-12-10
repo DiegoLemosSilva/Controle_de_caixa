@@ -47,26 +47,23 @@ class BusinessIsolationTests(TestCase):
 
     def test_unauthenticated_user_is_redirected_to_login(self):
         client = Client()
-        response = client.get(reverse('cash:dashboard'))
+        response = client.get(reverse('revenues:dashboard'))
         self.assertEqual(response.status_code, 302)
         self.assertIn('/login/', response.url)
 
     def test_user_without_business_is_denied(self):
-        user_without_business = User.objects.create_user(
-            username='sem_empresa', password='senha12345'
-        )
+        User.objects.create_user(username='sem_empresa', password='senha12345')
         client = Client()
         client.login(username='sem_empresa', password='senha12345')
 
-        response = client.get(reverse('cash:dashboard'))
+        response = client.get(reverse('revenues:dashboard'))
         self.assertEqual(response.status_code, 403)
 
 
 class OperatorGroupRestrictionTests(TestCase):
     """
-    Garante que usuários do grupo "Operador" só acessem as
-    funcionalidades do Caixa (vendas, comandas e conferência de caixa),
-    conforme AGENTS.md: acesso restrito por papel dentro da empresa.
+    Usuários do grupo "Operador" só acessam o lançamento de Receitas;
+    as demais áreas continuam restritas ao gerente.
     """
 
     def setUp(self):
@@ -83,25 +80,37 @@ class OperatorGroupRestrictionTests(TestCase):
 
         self.client = Client()
 
-    def test_operator_can_access_cash_dashboard(self):
+    def test_operator_can_access_revenues_dashboard(self):
         self.client.login(username='operador', password='senha12345')
-        response = self.client.get(reverse('cash:dashboard'))
+        response = self.client.get(reverse('revenues:dashboard'))
         self.assertEqual(response.status_code, 200)
 
-    def test_operator_can_access_sale_create(self):
-        self.client.login(username='operador', password='senha12345')
-        response = self.client.get(reverse('sales:sale_create'))
-        self.assertEqual(response.status_code, 200)
+    def test_operator_can_create_revenue(self):
+        from datetime import date as date_cls
 
-    def test_operator_can_access_comanda_create(self):
-        self.client.login(username='operador', password='senha12345')
-        response = self.client.get(reverse('sales:comanda_create'))
-        self.assertEqual(response.status_code, 200)
+        from apps.revenues.models import Revenue
 
-    def test_operator_is_denied_sale_list(self):
         self.client.login(username='operador', password='senha12345')
-        response = self.client.get(reverse('sales:sale_list'))
-        self.assertEqual(response.status_code, 403)
+        response = self.client.post(reverse('revenues:revenue_create'), {
+            'date': date_cls.today().isoformat(), 'method': 'pix', 'gross_amount': '10.00',
+        })
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(Revenue.objects.filter(business=self.business).count(), 1)
+
+    def test_operator_cannot_cancel_revenue_or_manage_machines(self):
+        from datetime import date as date_cls
+        from decimal import Decimal
+
+        from apps.revenues.services import create_revenue
+
+        revenue = create_revenue(
+            self.business, self.manager, date_cls.today(), 'pix', Decimal('10.00')
+        )
+        self.client.login(username='operador', password='senha12345')
+        self.assertEqual(
+            self.client.post(reverse('revenues:revenue_cancel', args=[revenue.pk])).status_code, 403
+        )
+        self.assertEqual(self.client.get(reverse('revenues:machine_list')).status_code, 403)
 
     def test_operator_is_denied_customers(self):
         self.client.login(username='operador', password='senha12345')
@@ -123,76 +132,12 @@ class OperatorGroupRestrictionTests(TestCase):
         response = self.client.get(reverse('ai_assistant:analysis_list'))
         self.assertEqual(response.status_code, 403)
 
-    def test_operator_cannot_reopen_cash_session(self):
-        """
-        A reabertura de um caixa fechado é uma decisão gerencial: o
-        grupo Operador nunca pode acessar essa view, independentemente
-        de qualquer configuração de permissão.
-        """
-        from datetime import date as date_cls
-        from decimal import Decimal
-
-        from apps.cash.services import close_cash_session, open_cash_session, register_cash_count
-
-        today = date_cls.today()
-        open_cash_session(self.business, self.manager, today, Decimal('0.00'))
-        for method in ['dinheiro', 'pix', 'debito', 'credito', 'outro']:
-            register_cash_count(
-                business=self.business,
-                user=self.manager,
-                date=today,
-                payment_method=method,
-                counted_amount=Decimal('0.00'),
-                reason='',
-            )
-        close_cash_session(self.business, self.manager, today)
-
-        self.client.login(username='operador', password='senha12345')
-        response = self.client.post(
-            reverse('cash:reopen_day'),
-            data={'date': today},
-        )
-        self.assertEqual(response.status_code, 403)
-
-    def test_non_operator_can_reopen_cash_session(self):
-        """Um usuário fora do grupo Operador continua podendo reabrir o caixa."""
-        from datetime import date as date_cls
-        from decimal import Decimal
-
-        from apps.cash.services import (
-            close_cash_session,
-            is_date_closed,
-            open_cash_session,
-            register_cash_count,
-        )
-
-        today = date_cls.today()
-        open_cash_session(self.business, self.manager, today, Decimal('0.00'))
-        for method in ['dinheiro', 'pix', 'debito', 'credito', 'outro']:
-            register_cash_count(
-                business=self.business,
-                user=self.manager,
-                date=today,
-                payment_method=method,
-                counted_amount=Decimal('0.00'),
-                reason='',
-            )
-        close_cash_session(self.business, self.manager, today)
-
-        self.client.login(username='gerente', password='senha12345')
-        response = self.client.post(
-            reverse('cash:reopen_day'),
-            data={'date': today},
-        )
-        self.assertEqual(response.status_code, 302)
-        self.assertFalse(is_date_closed(self.business, today))
-
     def test_non_operator_has_full_access(self):
         """Um usuário fora do grupo Operador continua com acesso total."""
         self.client.login(username='gerente', password='senha12345')
 
-        self.assertEqual(self.client.get(reverse('cash:dashboard')).status_code, 200)
-        self.assertEqual(self.client.get(reverse('sales:sale_list')).status_code, 200)
+        self.assertEqual(self.client.get(reverse('revenues:dashboard')).status_code, 200)
+        self.assertEqual(self.client.get(reverse('revenues:machine_list')).status_code, 200)
         self.assertEqual(self.client.get(reverse('customers:customer_list')).status_code, 200)
         self.assertEqual(self.client.get(reverse('payables:payable_list')).status_code, 200)
         self.assertEqual(self.client.get(reverse('planning:plan_dashboard')).status_code, 200)

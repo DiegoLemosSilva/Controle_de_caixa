@@ -4,15 +4,13 @@ import json
 import struct
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import patch
 
 from django.contrib.staticfiles import finders
 from django.template.loader import render_to_string
 from django.test import SimpleTestCase
 from django.urls import reverse
 
-from apps.sales.forms import ComandaItemForm, ComandaPaymentForm, SaleForm
-from apps.sales.views import SaleCreateView
+from apps.revenues.forms import RevenueForm
 
 
 class MobileNavigationTests(SimpleTestCase):
@@ -21,46 +19,32 @@ class MobileNavigationTests(SimpleTestCase):
         operator = render_to_string('base.html', {'user': user, 'is_operator': True})
         manager = render_to_string('base.html', {'user': user, 'is_operator': False})
         self.assertIn('aria-label="Atalhos principais"', operator)
-        self.assertIn(reverse('sales:comanda_create'), operator)
+        self.assertIn(reverse('revenues:dashboard'), operator)
         self.assertNotIn(reverse('payables:payable_list'), operator)
         self.assertIn(reverse('payables:payable_list'), manager)
+
+        def bottom_nav(html):
+            start = html.index('aria-label="Atalhos principais"')
+            return html[start:html.index('</nav>', start)]
+
+        self.assertNotIn(reverse('payables:payable_list'), bottom_nav(operator))
+        self.assertIn(reverse('payables:payable_list'), bottom_nav(manager))
+        self.assertIn('Contas', bottom_nav(manager))
+        fiado_url = reverse('customers:receivable_quick_create')
+        self.assertIn(fiado_url, bottom_nav(manager))
+        self.assertIn('Fiado', bottom_nav(manager))
+        self.assertNotIn(fiado_url, bottom_nav(operator))
 
     def test_anonymous_has_no_mobile_navigation(self):
         html = render_to_string('base.html', {'user': SimpleNamespace(is_authenticated=False)})
         self.assertNotIn('aria-label="Atalhos principais"', html)
 
 
-class MobileSalesTests(SimpleTestCase):
-    def test_decimal_keyboards_and_validation(self):
-        form = SaleForm(data={'sold_at': '2026-11-13T12:00', 'amount_cash': '-1'})
-        self.assertFalse(form.is_valid())
-        self.assertIn('amount_cash', form.errors)
-        for name in ('amount_cash', 'amount_pix', 'amount_debit', 'amount_credit', 'amount_other', 'fiado_amount'):
-            self.assertEqual(form.fields[name].widget.attrs['inputmode'], 'decimal')
-        self.assertEqual(ComandaItemForm().fields['quantity'].widget.attrs['inputmode'], 'decimal')
-        self.assertEqual(ComandaPaymentForm().fields['amount'].widget.attrs['inputmode'], 'decimal')
-
-    def test_invalid_sale_shows_payment_errors_and_operator_cancel(self):
-        form = SaleForm(data={'sold_at': '2026-11-13T12:00', 'amount_cash': '-1'})
-        self.assertFalse(form.is_valid())
-        html = render_to_string('sales/sale_form.html', {
-            'user': SimpleNamespace(is_authenticated=True),
-            'is_operator': True,
-            'form': form,
-            'credit_warnings': {},
-        })
-        self.assertIn('for="id_amount_cash"', html)
-        self.assertIn('maior ou igual a 0', html)
-        self.assertIn(f'href="{reverse("cash:dashboard")}" class="btn btn-link">Cancelar', html)
-
-    @patch('apps.sales.views.user_is_operator')
-    def test_success_url_by_role(self, is_operator):
-        view = SaleCreateView()
-        view.request = SimpleNamespace(user=object())
-        is_operator.return_value = True
-        self.assertEqual(view.get_success_url(), reverse('cash:dashboard'))
-        is_operator.return_value = False
-        self.assertEqual(view.get_success_url(), reverse('sales:sale_list'))
+class MobileRevenueTests(SimpleTestCase):
+    def test_gross_amount_uses_numeric_input_with_minimum(self):
+        widget = RevenueForm.base_fields['gross_amount'].widget
+        self.assertEqual(widget.attrs['step'], '0.01')
+        self.assertEqual(str(widget.attrs['min']), '0.01')
 
 
 class PWAAssetsTests(SimpleTestCase):

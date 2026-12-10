@@ -6,12 +6,11 @@ from django.test import TestCase
 from django.utils import timezone
 
 from apps.businesses.models import Business, BusinessOwner
-from apps.cash.services import open_cash_session
 from apps.customers.models import Customer
-from apps.sales.services import create_sale
+from apps.revenues.models import Revenue
 
 from .models import Receivable
-from .services import register_payment
+from .services import create_receivable, register_customer_payment, register_payment
 
 User = get_user_model()
 
@@ -22,17 +21,27 @@ class ReceivablePaymentTests(TestCase):
         self.user = User.objects.create_user(username='operador', password='senha12345')
         BusinessOwner.objects.create(user=self.user, business=self.business)
         self.customer = Customer.objects.create(business=self.business, name='Cliente Teste')
-        open_cash_session(self.business, self.user, timezone.localdate(), Decimal('0.00'))
-
-        self.sale = create_sale(
-            business=self.business,
-            user=self.user,
-            total_amount=Decimal('40.00'),
-            payments=[],
-            customer=self.customer,
-            fiado_amount=Decimal('40.00'),
+        self.receivable = create_receivable(
+            self.business, self.customer, Decimal('40.00'), timezone.localdate(), 'Compras'
         )
-        self.receivable = Receivable.objects.get(sale=self.sale)
+
+    def test_create_receivable_stores_date_and_description(self):
+        self.assertEqual(self.receivable.original_amount, Decimal('40.00'))
+        self.assertEqual(self.receivable.description, 'Compras')
+        self.assertEqual(self.receivable.status, Receivable.STATUS_OPEN)
+
+    def test_create_receivable_rejects_invalid_amount(self):
+        for value in ('0', '-5', 'abc'):
+            with self.assertRaises(ValidationError):
+                create_receivable(
+                    self.business, self.customer, value, timezone.localdate()
+                )
+
+    def test_create_receivable_rejects_customer_from_other_business(self):
+        other = Business.objects.create(name='Outra')
+        foreign = Customer.objects.create(business=other, name='Estranho')
+        with self.assertRaises(ValidationError):
+            create_receivable(self.business, foreign, Decimal('10.00'), timezone.localdate())
 
     def test_partial_payment_reduces_balance(self):
         register_payment(self.receivable, self.user, Decimal('15.00'), 'dinheiro', timezone.now())
@@ -62,10 +71,28 @@ class ReceivablePaymentTests(TestCase):
 
         self.assertFalse(self.receivable.payments.exists())
 
-    def test_payment_does_not_create_new_sale(self):
-        from apps.sales.models import Sale
-
-        sales_before = Sale.objects.filter(business=self.business).count()
+    def test_payment_does_not_create_revenue(self):
         register_payment(self.receivable, self.user, Decimal('10.00'), 'dinheiro', timezone.now())
-        sales_after = Sale.objects.filter(business=self.business).count()
-        self.assertEqual(sales_before, sales_after)
+        register_customer_payment(
+            self.customer, self.user, Decimal('5.00'), 'pix', timezone.now()
+        )
+        self.assertFalse(Revenue.objects.filter(business=self.business).exists())
+
+    def test_customer_payment_is_distributed_fifo(self):
+        second = create_receivable(
+            self.business, self.customer, Decimal('20.00'), timezone.localdate()
+        )
+        payments = register_customer_payment(
+            self.customer, self.user, Decimal('50.00'), 'dinheiro', timezone.now()
+        )
+        self.assertEqual(len(payments), 2)
+        self.receivable.refresh_from_db()
+        second.refresh_from_db()
+        self.assertEqual(self.receivable.status, Receivable.STATUS_PAID)
+        self.assertEqual(second.balance, Decimal('10.00'))
+
+    def test_customer_payment_above_total_is_rejected(self):
+        with self.assertRaises(ValidationError):
+            register_customer_payment(
+                self.customer, self.user, Decimal('41.00'), 'dinheiro', timezone.now()
+            )

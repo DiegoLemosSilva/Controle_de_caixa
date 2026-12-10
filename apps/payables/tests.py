@@ -6,7 +6,6 @@ from django.test import TestCase
 from django.utils import timezone
 
 from apps.businesses.models import Business, BusinessOwner
-from apps.cash.services import open_cash_session
 
 from .models import Payable
 from .services import mark_payable_as_paid, register_payment, reopen_payable
@@ -19,7 +18,6 @@ class PayablePaymentTests(TestCase):
         self.business = Business.objects.create(name='Empresa Teste')
         self.user = User.objects.create_user(username='operador', password='senha12345')
         BusinessOwner.objects.create(user=self.user, business=self.business)
-        open_cash_session(self.business, self.user, timezone.localdate(), Decimal('0.00'))
 
         self.payable = Payable.objects.create(
             business=self.business,
@@ -71,7 +69,6 @@ class PayableQuickActionsTests(TestCase):
         self.business = Business.objects.create(name='Empresa Teste')
         self.user = User.objects.create_user(username='operador', password='senha12345')
         BusinessOwner.objects.create(user=self.user, business=self.business)
-        open_cash_session(self.business, self.user, timezone.localdate(), Decimal('0.00'))
 
         self.payable = Payable.objects.create(
             business=self.business,

@@ -6,7 +6,7 @@
             <h2 id="annual-summary-title">Visão anual <span>{{ year }}</span></h2>
             <p class="annual-summary__description">Compare os indicadores mês a mês.</p>
         </div>
-        <p class="annual-summary__note">Faturamento considera caixas fechados; gastos são apresentados pela data prevista da conta.</p>
+        <p class="annual-summary__note">A receita líquida vem das Receitas lançadas (após taxas); gastos são apresentados pela data prevista da conta.</p>
     </div>
 
     {{ annual_charts|json_script:"annual-charts-data" }}
@@ -48,12 +48,12 @@
                             <th scope="row">{{ chart.label_b }}</th>
                             {% for row in chart.rows %}{% with bar=row.bars.1 %}<td>{% if bar.pending %}Pendente{% else %}R$ {{ bar.value|floatformat:2 }}{% endif %}</td>{% endwith %}{% endfor %}
                         </tr>
-                        <tr><th scope="row">Caixa</th>{% for row in chart.rows %}<td>{{ row.status }}</td>{% endfor %}</tr>
+                        <tr><th scope="row">Situação do mês</th>{% for row in chart.rows %}<td>{{ row.status }}</td>{% endfor %}</tr>
                     </tbody>
                 </table>
             </div>
         </article>
         {% endfor %}
     </div>
-    <p class="annual-summary__footnote">Faturamento e receita parciais consideram somente o faturamento disponível de caixas fechados. Gastos mostram pagamentos registrados, inclusive em datas previstas futuras; podem ser atualizados posteriormente. Receita é faturamento menos gastos, não lucro contábil.</p>
+    <p class="annual-summary__footnote">Meses parciais consideram somente as receitas lançadas até hoje. Gastos mostram pagamentos registrados, inclusive em datas previstas futuras; podem ser atualizados posteriormente. O resultado é receita líquida menos gastos, não lucro contábil.</p>
 </section>

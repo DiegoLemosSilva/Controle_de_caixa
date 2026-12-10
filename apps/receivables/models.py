@@ -1,7 +1,10 @@
 """
 Modelos de recebíveis (fiado) e seus pagamentos.
 
-Um recebível é sempre originado de uma venda com cliente identificado.
+Um recebível (fiado) é lançado diretamente para um cliente identificado,
+com data e descrição. É apenas controle do que o cliente deve: registrar
+um pagamento de fiado abate a dívida, mas NÃO é receita. O dinheiro só
+conta como entrada quando lançado em Receitas (apps.revenues).
 O saldo em aberto é sempre calculado a partir dos pagamentos registrados,
 nunca armazenado de forma duplicada, para evitar divergências.
 """
@@ -21,7 +24,7 @@ from apps.customers.models import Customer
 
 
 class Receivable(TimestampedModel):
-    """Valor a receber de um cliente, originado de uma venda fiado."""
+    """Valor a receber de um cliente (fiado lançado diretamente)."""
 
     STATUS_OPEN = 'open'
     STATUS_PAID = 'paid'
@@ -44,12 +47,8 @@ class Receivable(TimestampedModel):
         on_delete=models.PROTECT,
         related_name='receivables',
     )
-    sale = models.ForeignKey(
-        'sales.Sale',
-        verbose_name='Venda de origem',
-        on_delete=models.PROTECT,
-        related_name='receivables',
-    )
+    date = models.DateField('Data do fiado')
+    description = models.CharField('Descrição', max_length=255, blank=True)
     original_amount = models.DecimalField(
         'Valor original',
         max_digits=MONEY_MAX_DIGITS,
@@ -62,7 +61,7 @@ class Receivable(TimestampedModel):
     class Meta:
         verbose_name = 'Recebível (fiado)'
         verbose_name_plural = 'Recebíveis (fiado)'
-        ordering = ['-created_at']
+        ordering = ['-date', '-created_at']
         indexes = [
             models.Index(fields=['business', 'customer', 'status']),
         ]

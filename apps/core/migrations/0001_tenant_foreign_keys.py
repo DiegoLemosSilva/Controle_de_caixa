@@ -5,15 +5,10 @@ from django.db import migrations
 
 PARENT_KEYS = (
     ('customers', 'Customer', 'tenant_customer_business_id_key'),
-    ('sales', 'Sale', 'tenant_sale_business_id_key'),
 )
 
 RELATIONSHIPS = (
-    ('sales', 'Sale', 'customer_id', 'customers', 'Customer', 'tenant_sale_customer_fk'),
-    ('sales', 'Comanda', 'customer_id', 'customers', 'Customer', 'tenant_comanda_customer_fk'),
-    ('sales', 'Comanda', 'sale_id', 'sales', 'Sale', 'tenant_comanda_sale_fk'),
     ('receivables', 'Receivable', 'customer_id', 'customers', 'Customer', 'tenant_receivable_customer_fk'),
-    ('receivables', 'Receivable', 'sale_id', 'sales', 'Sale', 'tenant_receivable_sale_fk'),
 )
 
 
@@ -53,7 +48,6 @@ def remove_constraints(apps, schema_editor):
 class Migration(migrations.Migration):
     dependencies = [
         ('customers', '0002_customer_credit_limit'),
-        ('sales', '0002_comandapayment'),
         ('receivables', '0001_initial'),
     ]
 

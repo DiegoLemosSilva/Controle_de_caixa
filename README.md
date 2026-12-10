@@ -91,11 +91,10 @@ python manage.py create_business_user --username admin --password "SENHA_FORTE" 
 - Omita `--superuser` se não precisar de acesso ao `/admin/`.
 - Repita o comando com um novo `--business` para cada novo estabelecimento.
 
-### Restringir um usuário apenas às funcionalidades do Caixa (grupo "Operador")
+### Restringir um usuário apenas ao lançamento de Receitas (grupo "Operador")
 
-Para que um usuário (ex: um funcionário) só possa acessar o Caixa, registrar
-vendas/comandas e fazer a conferência de caixa — sem ver Vendas (histórico),
-Clientes, Contas a pagar, Planejamento ou o Assistente IA:
+Para que um usuário (ex: um funcionário) só possa lançar Receitas, sem ver
+Maquininhas, Clientes, Contas a pagar, Planejamento ou o Assistente IA:
 
 1. Acesse `/admin/auth/group/` e crie (ou confirme que já existe) um grupo
    chamado exatamente **Operador**.
@@ -103,16 +102,14 @@ Clientes, Contas a pagar, Planejamento ou o Assistente IA:
    **Operador**, na seção "Grupos".
 3. O usuário deve continuar vinculado à empresa normalmente (`BusinessOwner`).
 
-A partir disso, qualquer tentativa de acessar views fora do Caixa (Vendas,
-Clientes, Contas a pagar, Planejamento, Assistente IA) retorna erro 403, e
-esses links desaparecem do menu de navegação para esse usuário. Superusuários
-nunca são afetados por essa restrição, mesmo que estejam no grupo.
+A partir disso, qualquer tentativa de acessar views fora do lançamento de
+Receitas (Maquininhas, cancelamento de receitas, Clientes, Contas a pagar,
+Planejamento, Assistente IA) retorna erro 403, e esses links desaparecem do
+menu para esse usuário. Superusuários nunca são afetados por essa restrição,
+mesmo que estejam no grupo.
 
-Além disso, usuários do grupo Operador **nunca podem reabrir um caixa
-fechado** — essa é considerada uma decisão gerencial, não uma operação do
-dia a dia do caixa. O botão "Reabrir caixa" nem aparece para esse grupo na
-tela de Conferência de Caixa, e a tentativa de reabertura é bloqueada (403)
-também no backend, de forma fixa (não configurável por permissão do Admin).
+O cancelamento de uma receita é uma decisão gerencial: o grupo Operador não
+pode cancelar receitas (bloqueado no backend, de forma fixa).
 
 ## Executar o sistema
 
@@ -190,24 +187,19 @@ Os testes cobrem, entre outros pontos exigidos pelo `AGENTS.md`:
 
 - Isolamento de dados entre empresas e bloqueio de acesso cruzado.
 - Autenticação e vínculo obrigatório usuário-empresa.
-- Venda dividida entre Pix, dinheiro e fiado (sem divergência).
-- Rejeição de venda com soma de valores incorreta ou fiado sem cliente.
-- Cancelamento de venda (preserva histórico, não pode ser repetido).
-- Comandas: finalização gera uma única venda, sem duplicidade.
-- Pagamentos parciais e totais de recebíveis e contas a pagar.
+- Receitas: cálculo de taxa (bruto, taxa e líquido) com arredondamento em
+  centavos, taxas distintas de débito e crédito, taxa da época preservada
+  quando a maquininha é alterada, Pix e dinheiro sem taxa.
+- Rejeição de receita sem maquininha no cartão, com maquininha de outra
+  empresa ou inativa, e de valores inválidos.
+- Cancelamento de receita (preserva histórico, não pode ser repetido) e
+  exclusão das receitas canceladas dos totais.
+- Fiado lançado direto, pagamentos parciais e totais (FIFO) sem gerar receita.
+- Pagamentos parciais e totais de contas a pagar.
 - Rejeição de pagamento superior ao saldo devido.
-- Cálculo de indicadores financeiros sem dupla contagem.
-- Conferência de caixa físico (sobra/falta) com valor esperado calculado
-  automaticamente; divergências não exigem justificativa.
-- Abertura obrigatória do caixa (com valor inicial em dinheiro) antes de
-  qualquer lançamento financeiro, com regra de caixa único (apenas um
-  caixa aberto por vez).
-- Fechamento e reabertura de caixa, com bloqueio de lançamentos em dias
-  fechados e exigência de conferência completa antes do fechamento.
 - Planejamento por dia da semana respeitando o calendário real, com
-  os indicadores Faturamento (dinheiro conferido no fechamento menos
-  o valor de abertura, somado ao conferido nas demais formas de
-  pagamento) e Gastos (despesas pagas).
+  os indicadores Receita líquida (das Receitas lançadas) e Gastos
+  (despesas pagas).
 - Geração do prompt de análise de IA sem chamada a serviços externos, e
   tratamento de falhas da chamada automática à API do Gemini (mantida no
   código para uso futuro) sem interromper o sistema.
@@ -327,11 +319,9 @@ apps/
     core/           Modelos e constantes compartilhadas
     businesses/     Empresas (Business) e isolamento por usuário
     customers/      Clientes
-    products/       Cadastro simples de produtos (nome + preço)
-    sales/          Vendas, pagamentos divididos e comandas
-    receivables/    Recebíveis (fiado) e pagamentos
+    receivables/    Fiado (controle de dívidas de clientes) e pagamentos
     payables/       Contas a pagar e pagamentos
-    cash/           Indicadores financeiros (dashboard de caixa)
+    revenues/       Receitas diárias (bruto, taxa, líquido) e maquininhas
     planning/       Planejamento financeiro mensal
     ai_assistant/   Integração com a API do Google Gemini
 templates/          Templates HTML (Bootstrap 5)
@@ -340,38 +330,32 @@ static/             CSS, JS e arquivos do PWA
 
 ## Limitações conhecidas do MVP
 
-- Em Planejamento, cartões permitem alternar entre as visões diária,
-  semanal e anual. As semanas vão de segunda a domingo e incluem somente
-  os dias do mês selecionado. A visão anual apresenta gráficos dos 12 meses
-  do ano do mês selecionado: comparativo de faturamento e gastos realizados
-  e comparações entre planejado e realizado para cada indicador. Tabelas
-  acessíveis a leitores de tela apresentam valores exatos e a situação de cada mês.
-  O faturamento considera os valores conferidos em caixas fechados e pode
-  ser parcial quando há dias sem fechamento. Os gastos são agrupados pela
-  data prevista da conta, inclusive para pagamentos já registrados com
-  data prevista futura; esse critério é diferente do fluxo de caixa efetivo.
-  A receita exibida é a diferença entre faturamento e gastos, não uma
-  demonstração contábil de lucro.
+- **Receitas** (menu Receitas) é o único registro de dinheiro que entrou.
+  Cada lançamento guarda valor bruto, taxa (%) e valor líquido. Cartão
+  exige uma maquininha cadastrada (taxa de débito e de crédito distintas,
+  sem parcelamento); Pix e dinheiro não têm taxa. A taxa é gravada no
+  momento do lançamento: alterar a maquininha depois não muda lançamentos
+  antigos. Correções são feitas por cancelamento (o histórico é mantido).
+  Não há abertura, conferência nem fechamento de caixa: qualquer data pode
+  ser lançada. Vendas, comandas e produtos foram removidos do sistema.
+- **Fiado** é apenas controle de dívida: é lançado direto no cliente
+  (data, valor e descrição). Receber um pagamento de fiado abate a dívida
+  (do mais antigo ao mais novo), mas **não gera receita**; para contar
+  como entrada de dinheiro, lance o valor em Receitas.
+- Em Planejamento, é possível alternar entre as visões diária, semanal e
+  anual. As semanas vão de segunda a domingo e incluem somente os dias do
+  mês selecionado. A visão anual apresenta gráficos dos 12 meses. O
+  realizado de receita é o valor **líquido** das Receitas lançadas (dias
+  futuros ficam pendentes; dias passados sem lançamento valem zero). Os
+  gastos são agrupados pela data prevista da conta, inclusive para
+  pagamentos já registrados com data prevista futura. O resultado exibido
+  é a diferença entre receita líquida e gastos, não uma demonstração
+  contábil de lucro.
 - O limite de fiado no cadastro de clientes é opcional e informativo:
-  ultrapassá-lo gera um aviso, mas não bloqueia vendas nem comandas.
-  O aviso considera o saldo em aberto e o fiado registrado em comandas
-  abertas; a prévia usa os dados carregados na tela e pode ficar
-  desatualizada. O total de fiados da lista considera apenas recebíveis
-  em aberto, incluindo clientes inativos, independentemente da pesquisa.
-  Ocultar valores é apenas uma opção visual, não uma proteção de acesso.
-- O cadastro de produtos (menu Produtos) é intencionalmente simples:
-  apenas nome e preço de venda, sem controle de estoque, variações ou
-  categorias. Serve só para pré-preencher a descrição e o valor ao
-  lançar um item em Vendas ou Comandas, e para permitir uma análise
-  futura de produtos mais vendidos. Usar um produto é sempre opcional:
-  a descrição livre continua funcionando normalmente em qualquer venda
-  ou item de comanda.
-- Comandas aceitam pagamento dividido entre várias pessoas da mesma mesa:
-  cada pessoa pode registrar sua parte com sua própria forma de pagamento
-  (inclusive fiado, com cliente próprio), à medida que o saldo é abatido.
-  A comanda só pode ser finalizada quando o saldo restante for exatamente
-  zero. Enquanto estiver aberta, esses pagamentos não entram em nenhum
-  indicador financeiro — só passam a contar quando a comanda é finalizada.
+  ultrapassá-lo gera um aviso, mas não bloqueia o lançamento. O total de
+  fiados da lista considera apenas recebíveis em aberto, incluindo
+  clientes inativos, independentemente da pesquisa. Ocultar valores é
+  apenas uma opção visual, não uma proteção de acesso.
 - Não há sincronização offline: todas as operações financeiras exigem conexão.
 - O MVP trabalha com um usuário por empresa (estrutura preparada para evoluir
   para múltiplos usuários por empresa no futuro).
@@ -379,24 +363,16 @@ static/             CSS, JS e arquivos do PWA
   Android e iOS; as opções e a experiência podem variar.
 - A integração com Gemini depende de uma chave de API externa e está sujeita
   aos termos de uso e disponibilidade do serviço do Google.
-- Por padrão, o caixa de qualquer data está **fechado**: é necessário
-  abri-lo explicitamente (menu Caixa), informando o valor inicial em
-  dinheiro presente na gaveta. Esse valor de abertura é exibido
-  separadamente de Vendas e Recebimentos nos indicadores, e é somado ao
-  valor esperado em "Dinheiro" na Conferência de caixa.
-- Só pode existir **um caixa aberto por vez** por empresa: tentar abrir
-  um novo caixa com outro já aberto é bloqueado no backend, orientando a
-  fechar o caixa atual primeiro.
-- A aba "Caixa" é organizada por dia, com navegação para o dia anterior e
-  o próximo. O fechamento do caixa de um dia (Caixa > Conferência de caixa)
-  exige que todas as formas de pagamento tenham sido conferidas fisicamente
-  e que não existam comandas abertas. Após o fechamento, novos lançamentos
-  financeiros (vendas, recebimentos de fiado, pagamentos de contas) para
-  aquela data são bloqueados no backend. A reabertura é restrita a usuários
-  autorizados, registra responsável e horário, e é bloqueada se já houver
-  outro caixa aberto no momento. Não é solicitado motivo.
-- Na "Conferência de caixa", o operador informa os valores contados e os
-  salva em conjunto. O sistema calcula a sobra ou falta sem exigir
-  justificativa. Cada conferência preserva o histórico; uma correção gera
-  um novo registro. Os motivos de reabertura registrados anteriormente
-  permanecem no histórico.
+- Como não há mais fechamento de dia, receitas e pagamentos podem ser
+  lançados ou cancelados em qualquer data; a proteção contra alterações
+  em datas passadas deixou de existir (decisão do usuário).
+- Ao migrar um banco antigo, as tabelas de vendas, comandas, caixa e
+  produtos devem ser removidas por um usuário dono do banco, pois a
+  credencial normal da aplicação não tem permissão para isso.
+- Tabelas criadas por migrações executadas com a credencial de
+  administração (dona do banco) não ficam acessíveis ao papel da
+  aplicação, que então recebe "permission denied for table ...". Após
+  migrar, execute `python scripts/grant_revenues_permissions.py` (usa
+  `DATABASE_ADMIN_URL` do `.env`) para conceder as permissões nas tabelas
+  `revenues_*` e `receivables_*`. Para novas tabelas, adapte o script
+  (ver também `scripts/grant_payableseries_permissions.py`).

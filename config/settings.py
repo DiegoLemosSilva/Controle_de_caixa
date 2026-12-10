@@ -69,11 +69,9 @@ INSTALLED_APPS = [
     'apps.core',
     'apps.businesses',
     'apps.customers',
-    'apps.products',
-    'apps.sales',
     'apps.receivables',
     'apps.payables',
-    'apps.cash',
+    'apps.revenues',
     'apps.planning',
     'apps.ai_assistant',
 ]
@@ -205,7 +203,7 @@ DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 # https://docs.djangoproject.com/en/5.2/topics/auth/default/
 
 LOGIN_URL = 'login'
-LOGIN_REDIRECT_URL = 'cash:dashboard'
+LOGIN_REDIRECT_URL = 'revenues:dashboard'
 LOGOUT_REDIRECT_URL = 'login'
 
 

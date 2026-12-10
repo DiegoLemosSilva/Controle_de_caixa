@@ -77,7 +77,7 @@ class GeneratePromptTests(TestCase):
 
     def test_generate_prompt_includes_rendered_data(self):
         prompt = generate_prompt(self.business, self.user, self.template)
-        self.assertIn('Vendas realizadas', prompt)
+        self.assertIn('Receitas (valor líquido', prompt)
 
     def test_generate_prompt_records_interaction_without_response(self):
         generate_prompt(self.business, self.user, self.template)
@@ -87,7 +87,7 @@ class GeneratePromptTests(TestCase):
         )
         self.assertTrue(interaction.success)
         self.assertEqual(interaction.response, '')
-        self.assertIn('Vendas realizadas', interaction.prompt)
+        self.assertIn('Receitas (valor líquido', interaction.prompt)
 
     def test_generate_prompt_does_not_call_external_api(self):
         with patch('apps.ai_assistant.services._call_gemini') as mock_call:
@@ -108,7 +108,7 @@ class WeekdaySuggestionContextTests(TestCase):
 
     def test_warns_when_no_data_in_period(self):
         dados = _build_context_weekday_suggestion(self.business)
-        self.assertIn('Aviso: não há recebimentos ou despesas pagas', dados)
+        self.assertIn('Aviso: não há receitas lançadas ou despesas pagas', dados)
 
     def test_includes_considered_period(self):
         dados = _build_context_weekday_suggestion(self.business)
@@ -214,4 +214,4 @@ class RunAnalysisViewTests(TestCase):
         )
         self.assertEqual(response.status_code, 200)
         self.assertIsNotNone(response.context['result'])
-        self.assertIn('Vendas realizadas', response.context['result'])
+        self.assertIn('Receitas (valor líquido', response.context['result'])

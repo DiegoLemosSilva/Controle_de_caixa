@@ -66,10 +66,9 @@ Estrutura de referência:
         core/
         businesses/
         customers/
-        sales/
         receivables/
         payables/
-        cash/
+        revenues/
         planning/
         ai_assistant/
 
@@ -122,67 +121,41 @@ O sistema deve permitir evolução futura para múltiplos usuários por empresa,
 - Validar valores negativos, nulos e limites de precisão.
 - Definir regras claras para arredondamento e evitar divergências entre cálculos.
 
-## 7. Vendas e formas de pagamento
+## 7. Receitas e maquininhas
 
-Permitir registrar vendas com descrição livre, valor total, data e hora, forma de pagamento e, quando necessário, cliente.
+**Atualização de decisão (substitui as antigas regras de Vendas, Comandas, Caixa e Produtos):**
+por decisão do usuário, o sistema deixou de ter vendas, comandas, cadastro de
+produtos e o módulo Caixa (abertura, conferência e fechamento). No lugar,
+existe o módulo **Receitas** (`apps/revenues`).
 
-**Atualização de decisão:** foi implementado um cadastro simples de
-produtos (nome + preço de venda), sem controle de estoque, com o único
-propósito de agilizar o lançamento de itens em vendas e comandas
-(pré-preenchendo descrição e valor) e permitir uma análise futura dos
-produtos mais vendidos. O uso do produto é sempre opcional: vendas e
-itens de comanda continuam aceitando descrição livre normalmente, e o
-produto nunca é obrigatório para nenhuma operação financeira. Essa
-decisão substitui a restrição original de não implementar catálogo de
-produtos, mantendo o escopo deliberadamente mínimo (sem estoque, sem
-variações, sem categorias).
+**Receita** é o único registro de dinheiro que efetivamente entrou no negócio.
+Cada lançamento tem data, forma de recebimento (dinheiro, Pix, cartão de
+débito ou cartão de crédito), valor bruto, taxa aplicada (%), valor da taxa
+e valor líquido (bruto menos taxa).
 
-Uma venda pode ser dividida entre diferentes formas de pagamento e ter uma parte recebida posteriormente como fiado.
-
-Exemplo: venda de R$ 100,00:
-
-- Pix: R$ 40,00.
-- Dinheiro: R$ 20,00.
-- Fiado: R$ 40,00.
-
-O modelo financeiro deve registrar:
-
-- Uma única venda de R$ 100,00.
-- Um recebimento de R$ 40,00 via Pix.
-- Um recebimento de R$ 20,00 em dinheiro.
-- Um recebível de R$ 40,00 vinculado à venda e ao cliente.
-
-A soma dos recebimentos imediatos com o saldo lançado no fiado deve ser igual ao total da venda no momento da finalização.
+**Maquininha** (`CardMachine`) é cadastrada uma vez, por empresa, com taxa
+percentual de débito e de crédito distintas. Não há taxa para crédito
+parcelado. Dinheiro e Pix não usam maquininha nem têm taxa.
 
 Regras obrigatórias:
 
-- Não permitir finalizar a venda com divergência de valores.
-- Não permitir pagamentos superiores ao saldo devido.
-- Não permitir fiado sem cliente identificado.
-- Não permitir finalizar a mesma venda mais de uma vez.
-- Criar venda, recebimentos e recebível na mesma transação atômica.
-- Não contabilizar a mesma receita duas vezes.
-- Diferenciar venda realizada de dinheiro efetivamente recebido.
-- Cancelamentos devem preservar histórico e gerar os ajustes necessários.
+- Cartão exige maquininha ativa da mesma empresa do usuário.
+- A taxa é copiada da maquininha no momento do lançamento e gravada na
+  receita; alterar a maquininha nunca altera lançamentos antigos.
+- A taxa é calculada em porcentagem, com arredondamento "meio para cima"
+  em centavos, no backend.
+- Valor bruto deve ser maior que zero; valor líquido também.
+- Correções são feitas por **cancelamento** (preserva histórico, não pode
+  ser repetido). Receitas canceladas não entram em nenhum total.
+- Qualquer data pode ser lançada (não há fechamento de dia).
+- Apenas o que for lançado em Receitas conta como dinheiro que entrou.
+- O grupo "Operador" pode lançar receitas, mas não cancelá-las nem gerenciar
+  maquininhas.
 
-## 8. Comandas
+## 8. Vendas, comandas e produtos (removidos)
 
-Uma comanda representa uma venda em andamento.
-
-Deve permitir:
-
-- Abrir comanda.
-- Adicionar itens com descrição livre.
-- Informar quantidade e valor.
-- Consultar o total acumulado.
-- Registrar pagamentos parciais.
-- Finalizar com divisão entre formas de pagamento e fiado.
-
-Uma comanda aberta não deve ser contabilizada como venda finalizada.
-
-Na finalização, criar uma única venda definitiva e seus respectivos recebimentos e recebíveis.
-
-Não gerar uma segunda venda ao receber posteriormente o saldo fiado.
+Vendas, comandas e o cadastro de produtos foram removidos do sistema por
+decisão do usuário. Não reintroduzir sem autorização explícita.
 
 ## 9. Clientes e fiado
 
@@ -193,19 +166,23 @@ Cadastrar clientes com:
 - Observações opcionais.
 - Situação ativa ou inativa.
 
-Permitir consultar:
+**Fiado** é apenas **controle** do que o cliente deve. É lançado diretamente
+no cliente (data, valor e descrição), sem venda de origem. Permitir consultar:
 
 - Saldo em aberto.
 - Histórico de dívidas.
-- Origem de cada dívida.
 - Pagamentos parciais e totais.
 - Saldo restante após cada pagamento.
 
-Cada recebimento posterior de fiado deve estar vinculado ao recebível correspondente.
+Regras:
 
-O recebimento de uma dívida antiga não constitui uma nova venda.
-
-Não permitir receber valor superior ao saldo devedor.
+- Receber um pagamento de fiado abate a dívida (do mais antigo para o mais
+  novo), mas **não gera receita automaticamente**. Para contar como entrada
+  de dinheiro, o valor deve ser lançado em Receitas, evitando contagem dupla.
+- Não permitir receber valor superior ao saldo devedor.
+- Não permitir lançar fiado para cliente inativo ou de outra empresa.
+- O limite de fiado do cliente é informativo: ultrapassá-lo gera aviso, mas
+  não bloqueia o lançamento.
 
 ## 10. Contas a pagar
 
@@ -224,48 +201,42 @@ A criação de uma conta a pagar não representa saída de caixa. A saída ocorr
 
 O sistema deve distinguir contas pendentes, vencidas e pagas.
 
-Pagamentos devem preservar histórico, forma de pagamento, data e usuário responsável.
+Pagamentos devem preservar histórico, data e usuário responsável.
 
-## 11. Caixa e indicadores financeiros
+## 11. Indicadores financeiros
 
 Apresentar indicadores de:
 
-- Vendas realizadas.
-- Recebimentos efetivos.
+- Receitas (bruto, taxas e líquido) por dia, mês e forma de recebimento.
 - Despesas efetivamente pagas.
-- Valores pendentes de clientes.
+- Valores pendentes de clientes (fiado).
 - Contas a pagar em aberto.
-- Resumo diário, semanal e mensal.
 
 Definir claramente cada indicador:
 
-- **Vendas:** valor das vendas finalizadas no período.
-- **Recebimentos:** valores efetivamente recebidos no período, inclusive pagamentos de dívidas anteriores.
+- **Receita bruta:** valor pago pelos clientes, lançado em Receitas.
+- **Taxas:** desconto das maquininhas, gravado em cada receita.
+- **Receita líquida:** bruto menos taxas; é o valor usado no Planejamento e nas análises.
 - **Despesas pagas:** pagamentos de despesas efetivamente realizados no período.
-- **Fiado:** valores a receber, não dinheiro disponível.
+- **Fiado:** valores a receber, apenas controle; não é dinheiro disponível nem receita.
 - **Contas a pagar:** compromissos financeiros, não necessariamente despesas já pagas.
 
 Não somar a mesma movimentação por tabelas diferentes.
 
-Utilizar os registros financeiros de origem para calcular os indicadores. Não criar movimentações de caixa duplicadas para vendas, recebimentos ou pagamentos já representados em seus respectivos modelos.
+Utilizar os registros de origem para calcular os indicadores. Não criar movimentações duplicadas para receitas ou pagamentos já representados em seus respectivos modelos.
 
-O modelo CashMovement deve ser utilizado apenas para movimentações avulsas que não tenham sido geradas por outros fluxos financeiros.
-
-Se houver cancelamentos ou estornos, considerar seus efeitos nos indicadores sem apagar o histórico original.
+Receitas canceladas e pagamentos cancelados são considerados nos indicadores sem apagar o histórico original.
 
 ## 12. Planejamento financeiro
 
-Permitir selecionar ano e mês e planejar três indicadores separadamente:
+Permitir selecionar ano e mês e planejar dois indicadores separadamente:
 
-- Vendas.
-- Recebimentos.
+- Receita líquida (meta de dinheiro que entra, após taxas).
 - Despesas pagas.
 
 O usuário poderá informar um valor-base para cada dia da semana.
 
 O sistema deverá aplicar esse valor a todas as ocorrências daquele dia da semana no mês selecionado, respeitando o calendário real.
-
-Exemplo: todas as segundas-feiras do mês recebem inicialmente a mesma meta de vendas.
 
 Permitir:
 
@@ -274,71 +245,39 @@ Permitir:
 - Editar o novo mês independentemente do anterior.
 - Comparar planejado e realizado.
 - Exibir diferença absoluta e percentual quando o cálculo for válido.
-- Marcar dias ainda não encerrados como pendentes, evitando apresentar zero como resultado definitivo.
+- Marcar dias futuros como pendentes, evitando apresentar zero como resultado definitivo. Dias até hoje sem receita lançada valem zero.
 
-Os valores realizados devem ser calculados a partir das movimentações financeiras reais. Não duplicar transações para preencher o planejamento.
+O realizado de receita é o valor **líquido** das Receitas ativas. Os valores realizados devem ser calculados a partir dos registros reais. Não duplicar transações para preencher o planejamento.
 
-Criar restrições para evitar duplicidade de planejamento por empresa, ano, mês, data e indicador, conforme o modelo adotado.
+Criar restrições para evitar duplicidade de planejamento por empresa, data e indicador.
 
-## 13. Fechamento diário
+## 13. Fechamento diário (removido)
 
-Permitir fechar o movimento financeiro de uma data.
-
-Após o fechamento, bloquear novos lançamentos para aquela data, incluindo alterações que afetem seus resultados financeiros.
-
-A reabertura exige autorização, mas não exige justificativa, conforme
-decisão posterior do usuário. Registrar usuário, data e horário e
-preservar os motivos de eventos históricos.
-
-Registrar:
-
-- Data do movimento.
-- Data e horário do fechamento.
-- Usuário responsável.
-- Data e horário da reabertura.
-- Usuário responsável pela reabertura.
-- Motivo da reabertura, quando informado em registros históricos.
-- Histórico dos eventos.
-
-Verificar o fechamento no backend em todas as operações financeiras relevantes. Desabilitar botões na interface não é suficiente.
-
-Operações concorrentes devem ser tratadas de forma consistente, reduzindo o risco de lançamentos após o fechamento.
+O fechamento diário, a abertura de caixa e a conferência de caixa físico foram
+removidos por decisão do usuário. Receitas e demais lançamentos podem ser feitos
+em qualquer data. Não reintroduzir sem autorização explícita.
 
 ## 14. Inteligência artificial com Gemini
 
-Implementar duas funcionalidades:
-
-1. Análise financeira automática.
-2. Chat para perguntas sobre as finanças da empresa.
+Implementar análise financeira a partir de prompts gerados pelo sistema (para cópia manual) e, opcionalmente, chamada automática à API do Gemini, desativável por configuração.
 
 A aplicação Django deve calcular previamente os indicadores e fornecer à IA apenas o contexto necessário para responder.
 
 A IA não deve acessar diretamente o banco de dados, executar SQL arbitrário ou modificar registros financeiros.
-
-Exemplos de análises:
-
-- Comparação entre períodos.
-- Despesas que aumentaram.
-- Diferenças entre metas e resultados.
-- Evolução de vendas e recebimentos.
-- Alertas de contas vencidas e saldos a receber.
 
 Requisitos:
 
 - API key configurada por variável de ambiente.
 - Nunca incluir a chave no código versionado ou no JavaScript do navegador.
 - Definir timeouts, tratamento de erros e limites de utilização.
-- Registrar utilização e custos quando houver dados disponíveis.
 - Tratar indisponibilidade da API sem impedir o funcionamento financeiro.
 - Não prometer precisão de previsões ou aconselhamento financeiro profissional.
 - Informar quando não houver dados suficientes.
 - Não inventar indicadores nem apresentar estimativas como valores reais.
-- Utilizar dados agregados sempre que possível.
-- Minimizar dados pessoais enviados à API.
+- Utilizar dados agregados e minimizar dados pessoais enviados à API.
 - Não enviar nomes, telefones ou outras informações identificáveis sem necessidade e avaliação adequada de privacidade.
-- Verificar as condições de uso e tratamento de dados do serviço antes de utilizar informações financeiras reais.
 
-Durante o desenvolvimento, usar dados fictícios e testes controlados. A funcionalidade de IA deve poder ser desativada por configuração.
+Durante o desenvolvimento, usar dados fictícios e testes controlados.
 
 ## 15. PWA e proteção de dados
 
@@ -397,18 +336,15 @@ Criar testes para, no mínimo:
 
 - Isolamento de dados entre empresas.
 - Autenticação e autorização.
-- Registro e finalização de vendas.
-- Venda dividida entre Pix, dinheiro e fiado.
-- Rejeição de divergência no fechamento da venda.
-- Pagamentos parciais e totais de recebíveis.
+- Lançamento de receitas e cálculo de taxa (bruto, taxa, líquido).
+- Taxas distintas de débito e crédito e preservação da taxa da época.
+- Rejeição de cartão sem maquininha ou com maquininha de outra empresa.
+- Cancelamento de receita sem repetição e exclusão dos totais.
+- Fiado lançado direto, pagamentos parciais e totais sem gerar receita.
 - Rejeição de pagamento superior ao saldo devido.
-- Finalização de comanda sem duplicação de vendas.
 - Pagamento parcial e integral de contas a pagar.
-- Cálculo de indicadores sem dupla contagem.
 - Planejamento por dia da semana e calendário real.
 - Sobrescrita de previsão diária.
-- Fechamento e reabertura de caixa.
-- Bloqueio de lançamentos em datas fechadas.
 - Tratamento de falhas da API Gemini.
 - Proteção CSRF e validação de permissões.
 

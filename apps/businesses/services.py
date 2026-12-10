@@ -33,8 +33,8 @@ def user_is_operator(user):
     """
     Retorna True se o usuário autenticado pertencer ao grupo "Operador".
 
-    Usuários no grupo Operador têm acesso restrito apenas às
-    funcionalidades do Caixa (vendas, comandas e conferência de caixa).
+    Usuários no grupo Operador têm acesso restrito apenas ao
+    lançamento de Receitas.
     Superusuários nunca são tratados como Operador, mesmo que estejam
     no grupo, para nunca perderem acesso administrativo.
     """

@@ -9,7 +9,7 @@ from django.views import View
 from django.views.generic import TemplateView
 
 from apps.businesses.mixins import BusinessRequiredMixin
-from apps.cash.services import daily_revenue
+from apps.revenues.services import totals_by_day
 
 from .annual import build_annual_charts, build_annual_summary
 from .forms import DailyValueForm, WeekdayValuesForm
@@ -23,16 +23,25 @@ MONTH_NAMES_PT = [
 
 
 def _revenue_actuals_by_date(business, year, month):
-    """Faturamento real de cada dia do mês (None = caixa ainda não fechado)."""
+    """
+    Receita líquida (após taxas) de cada dia do mês, vinda das Receitas
+    lançadas. Dias até hoje sem lançamento valem zero; dias futuros ficam
+    de fora (pendentes).
+    """
     import calendar
+    from decimal import Decimal
 
     _, last_day = calendar.monthrange(year, month)
+    first = date(year, month, 1)
+    last = date(year, month, last_day)
+    today = timezone.localdate()
+    by_day = totals_by_day(business, first, last)
     actuals = {}
     for day in range(1, last_day + 1):
         current_date = date(year, month, day)
-        value = daily_revenue(business, current_date)
-        if value is not None:
-            actuals[current_date] = value
+        if current_date > today:
+            continue
+        actuals[current_date] = by_day.get(current_date, {}).get('net', Decimal('0.00'))
     return actuals
 
 

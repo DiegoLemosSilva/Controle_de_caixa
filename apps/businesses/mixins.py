@@ -16,7 +16,7 @@ class BusinessRequiredMixin(LoginRequiredMixin):
 
     Usuários no grupo "Operador" têm acesso restrito apenas às views
     que explicitamente marcam `operator_allowed = True` (normalmente
-    as de Caixa, vendas e comandas). Views sem essa marcação são
+    as de lançamento de Receitas). Views sem essa marcação são
     bloqueadas (403) para usuários desse grupo.
     """
 
@@ -29,7 +29,7 @@ class BusinessRequiredMixin(LoginRequiredMixin):
 
         if user_is_operator(request.user) and not self.operator_allowed:
             raise PermissionDenied(
-                'Usuários do grupo Operador só podem acessar as funcionalidades do Caixa.'
+                'Usuários do grupo Operador só podem lançar Receitas.'
             )
 
         self.business = get_business_for_user(request.user)

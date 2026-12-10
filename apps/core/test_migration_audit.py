@@ -1,12 +1,11 @@
 """Testes da auditoria parcial antes da migração."""
 
 from io import StringIO
-from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.core.management import call_command
-from django.core.management.base import CommandError
 from django.test import TransactionTestCase
+from django.utils import timezone
 
 from apps.businesses.models import Business, BusinessOwner
 
@@ -27,12 +26,14 @@ class MigrationAuditTests(TransactionTestCase):
         output = self.audit()
         self.assertIn('Nenhuma inconsistência encontrada', output)
         self.assertIn('verificações adicionais', output)
+        self.assertIn('Recebíveis com cliente de outra empresa: 0', output)
 
-    @patch('apps.core.management.commands.audit_database_migration.count_duplicate_open_sessions')
-    def test_duplicate_open_sessions_are_reported(self, count_duplicates):
-        count_duplicates.return_value = 1
-        output = StringIO()
-        with self.assertRaises(CommandError):
-            call_command('audit_database_migration', stdout=output, no_color=True)
-        self.assertIn('Empresas com mais de um caixa aberto: 1', output.getvalue())
-        count_duplicates.assert_called_once_with('default')
+    def test_clean_database_with_valid_receivable(self):
+        from decimal import Decimal
+
+        from apps.customers.models import Customer
+        from apps.receivables.services import create_receivable
+
+        customer = Customer.objects.create(business=self.business, name='Cliente')
+        create_receivable(self.business, customer, Decimal('10.00'), timezone.localdate())
+        self.assertIn('Nenhuma inconsistência encontrada', self.audit())

@@ -21,14 +21,55 @@
                 R$ {{ open_balance|floatformat:2 }}
             </div>
         </div>
-        {% if has_open_receivable %}
-        <button
-            type="button" class="btn btn-success"
-            data-bs-toggle="modal" data-bs-target="#receivePaymentModal"
-        >
-            Receber pagamento
-        </button>
-        {% endif %}
+        <div class="d-flex gap-2 flex-wrap">
+            <button
+                type="button" class="btn btn-warning"
+                data-bs-toggle="modal" data-bs-target="#addReceivableModal"
+            >
+                Lançar fiado
+            </button>
+            {% if has_open_receivable %}
+            <button
+                type="button" class="btn btn-success"
+                data-bs-toggle="modal" data-bs-target="#receivePaymentModal"
+            >
+                Receber pagamento
+            </button>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="addReceivableModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Lançar fiado para {{ customer.name }}</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="post">
+                {% csrf_token %}
+                <input type="hidden" name="add_receivable" value="1">
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label">{{ receivable_form.date.label }}</label>
+                        {{ receivable_form.date }}
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">{{ receivable_form.amount.label }}</label>
+                        {{ receivable_form.amount }}
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">{{ receivable_form.description.label }}</label>
+                        {{ receivable_form.description }}
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-warning">Lançar fiado</button>
+                </div>
+            </form>
+        </div>
     </div>
 </div>
 
@@ -37,8 +78,9 @@
 {% endif %}
 
 <!-- Modal de recebimento: o valor é distribuído automaticamente entre
-     as dívidas em aberto do cliente (da mais antiga para a mais nova),
-     sem exigir que o operador escolha qual venda está sendo quitada. -->
+     os fiados em aberto do cliente (do mais antigo para o mais novo).
+     Receber fiado só abate a dívida: para contar como entrada de
+     dinheiro, lance o valor em Receitas. -->
 {% if has_open_receivable %}
 <div class="modal fade" id="receivePaymentModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog">
@@ -53,6 +95,10 @@
                     <p class="text-muted small">
                         Saldo total em aberto:
                         <strong>R$ {{ open_balance|floatformat:2 }}</strong>
+                    </p>
+                    <p class="text-muted small">
+                        Isto apenas abate a dívida. Para contar como dinheiro que entrou,
+                        lance o valor em <a href="{% url 'revenues:dashboard' %}">Receitas</a>.
                     </p>
                     <div class="mb-3">
                         <label class="form-label">{{ payment_form.paid_at.label }}</label>
@@ -92,7 +138,7 @@
         <tbody>
             {% for entry in history %}
             <tr>
-                <td>{{ entry.date|date:"d/m/Y H:i" }}</td>
+                <td>{% if entry.type == 'purchase' %}{{ entry.receivable.date|date:"d/m/Y" }}{% else %}{{ entry.date|date:"d/m/Y H:i" }}{% endif %}</td>
                 <td>
                     {% if entry.type == 'purchase' %}
                         <span class="badge bg-warning text-dark">Compra (fiado)</span>
@@ -102,12 +148,13 @@
                 </td>
                 <td>
                     {% if entry.type == 'purchase' %}
-                        Venda #{{ entry.receivable.sale_id }}
+                        {{ entry.receivable.description|default:"Fiado" }}
                     {% else %}
                         Recebimento de Fiado ({{ customer.name }})
                         <span class="text-muted small d-block">
                             Via {{ entry.payment.get_method_display }} &mdash;
-                            referente à venda #{{ entry.receivable.sale_id }}
+                            referente a: {{ entry.receivable.description|default:"Fiado" }}
+                            de {{ entry.receivable.date|date:"d/m/Y" }}
                         </span>
                     {% endif %}
                 </td>

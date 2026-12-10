@@ -3,24 +3,10 @@
 from django.apps import apps
 from django.core.management.base import BaseCommand, CommandError
 from django.db import connections, models, transaction
-from django.db.models import Count, F
+from django.db.models import F
 from django.db.models.functions import Length
 
-from apps.cash.models import CashSession
 from apps.receivables.models import Receivable
-from apps.sales.models import Comanda, ComandaPayment, Sale
-
-
-def count_duplicate_open_sessions(alias):
-    """Conta empresas com sessões abertas duplicadas em bancos legados."""
-    return (
-        CashSession.objects.using(alias)
-        .filter(status=CashSession.STATUS_OPEN)
-        .values('business_id')
-        .annotate(total=Count('pk'))
-        .filter(total__gt=1)
-        .count()
-    )
 
 
 class Command(BaseCommand):
@@ -50,16 +36,8 @@ class Command(BaseCommand):
                 'Chaves estrangeiras: verificação específica do banco ainda necessária.'
             )
 
-            duplicate_sessions = count_duplicate_open_sessions(alias)
-            record('Empresas com mais de um caixa aberto', duplicate_sessions)
-
             checks = [
-                ('Vendas com cliente de outra empresa', Sale, 'customer__business_id', 'business_id'),
-                ('Comandas com cliente de outra empresa', Comanda, 'customer__business_id', 'business_id'),
-                ('Comandas com venda de outra empresa', Comanda, 'sale__business_id', 'business_id'),
-                ('Pagamentos de comanda com cliente de outra empresa', ComandaPayment, 'customer__business_id', 'comanda__business_id'),
                 ('Recebíveis com cliente de outra empresa', Receivable, 'customer__business_id', 'business_id'),
-                ('Recebíveis com venda de outra empresa', Receivable, 'sale__business_id', 'business_id'),
             ]
             for label, model, related_business, own_business in checks:
                 count = (

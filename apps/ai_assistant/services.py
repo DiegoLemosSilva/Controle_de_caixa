@@ -24,9 +24,9 @@ from decimal import Decimal
 from django.conf import settings
 from django.utils import timezone
 
-from apps.cash.services import build_summary
 from apps.payables.models import Payable
 from apps.receivables.models import Receivable
+from apps.revenues.services import build_summary
 
 from .models import AIInteraction, AnalysisTemplate
 
@@ -60,10 +60,11 @@ def _build_context_monthly_summary(business):
 
     return (
         f'Período: {start:%d/%m/%Y} a {today:%d/%m/%Y}.\n'
-        f'Vendas realizadas: R$ {summary["sales"]:.2f}.\n'
-        f'Recebimentos efetivos: R$ {summary["receipts"]:.2f}.\n'
+        f'Receitas (valor bruto): R$ {summary["gross"]:.2f}.\n'
+        f'Taxas de maquininha: R$ {summary["fee"]:.2f}.\n'
+        f'Receitas (valor líquido, após taxas): R$ {summary["net"]:.2f}.\n'
         f'Despesas pagas: R$ {summary["paid_expenses"]:.2f}.\n'
-        f'Saldo em aberto de clientes (fiado): R$ {summary["pending_receivables"]:.2f} '
+        f'Saldo em aberto de clientes (fiado, apenas controle, não é receita): R$ {summary["pending_receivables"]:.2f} '
         f'({open_recv_count} cliente(s) com saldo).\n'
         f'Contas a pagar em aberto: R$ {summary["pending_payables"]:.2f} '
         f'({overdue_count} conta(s) vencida(s) sem pagamento).'
@@ -92,16 +93,16 @@ def _build_context_month_comparison(business):
 
     return (
         f'--- Mês atual ({start_this:%d/%m/%Y} a {today:%d/%m/%Y}) ---\n'
-        f'Vendas: R$ {this["sales"]:.2f}\n'
-        f'Recebimentos: R$ {this["receipts"]:.2f}\n'
+        f'Receitas brutas: R$ {this["gross"]:.2f}\n'
+        f'Receitas líquidas: R$ {this["net"]:.2f}\n'
         f'Despesas pagas: R$ {this["paid_expenses"]:.2f}\n\n'
         f'--- Mês anterior ({start_prev:%d/%m/%Y} a {end_prev:%d/%m/%Y}) ---\n'
-        f'Vendas: R$ {prev["sales"]:.2f}\n'
-        f'Recebimentos: R$ {prev["receipts"]:.2f}\n'
+        f'Receitas brutas: R$ {prev["gross"]:.2f}\n'
+        f'Receitas líquidas: R$ {prev["net"]:.2f}\n'
         f'Despesas pagas: R$ {prev["paid_expenses"]:.2f}\n\n'
         f'--- Variação ---\n'
-        f'Vendas: {pct(this["sales"], prev["sales"])}\n'
-        f'Recebimentos: {pct(this["receipts"], prev["receipts"])}\n'
+        f'Receitas brutas: {pct(this["gross"], prev["gross"])}\n'
+        f'Receitas líquidas: {pct(this["net"], prev["net"])}\n'
         f'Despesas pagas: {pct(this["paid_expenses"], prev["paid_expenses"])}'
     )
 
@@ -211,7 +212,7 @@ def _build_context_weekday_suggestion(business):
     Histórico de faturamento e gastos por dia da semana dos últimos 3 meses,
     para a IA sugerir metas por dia da semana.
     """
-    from apps.cash.services import paid_expenses_total, receipts_total
+    from apps.revenues.services import net_total, paid_expenses_total
 
     today = timezone.localdate()
 
@@ -235,7 +236,7 @@ def _build_context_weekday_suggestion(business):
         for d in range(1, last_d + 1):
             current = date(y, m, d)
             weekday = current.weekday()
-            rev = receipts_total(business, current, current)
+            rev = net_total(business, current, current)
             exp = paid_expenses_total(business, current, current)
             if rev > 0 or exp > 0:
                 rev_by_weekday[weekday] += rev
@@ -263,8 +264,8 @@ def _build_context_weekday_suggestion(business):
     if sum(count_by_weekday.values()) == 0:
         lines += [
             '',
-            'Aviso: não há recebimentos ou despesas pagas registrados em '
-            'nenhum dia do período considerado (ex.: vendas canceladas não '
+            'Aviso: não há receitas lançadas ou despesas pagas registradas em '
+            'nenhum dia do período considerado (ex.: receitas canceladas não '
             'contam, e o mês atual, ainda em andamento, não é incluído). '
             'A tabela acima está zerada porque não há dados suficientes '
             'para esta análise — não a trate como meta real.',

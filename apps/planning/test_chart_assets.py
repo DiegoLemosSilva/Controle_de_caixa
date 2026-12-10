@@ -85,7 +85,7 @@ class AnnualChartAssetTests(SimpleTestCase):
         self.assertNotIn('annual-chart__status-mark', html)
         self.assertNotIn('annual-chart__table-scroll', html)
         titles = [chart['title'] for chart in charts]
-        self.assertEqual(titles[1:3], ['Faturamento', 'Gastos'])
+        self.assertEqual(titles[1:3], ['Receita líquida', 'Gastos'])
         self.assertEqual(html.count('data-orientation="vertical"'), 1)
         self.assertEqual(html.count('data-orientation="horizontal"'), 3)
         chart_elements = re.findall(r'<div class="annual-chart__echarts[^"]*"[^>]*>', html)

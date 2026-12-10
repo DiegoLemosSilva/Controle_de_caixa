@@ -19,7 +19,7 @@ class FinancialPlan(TimestampedModel):
     INDICATOR_REVENUE = 'revenue'
     INDICATOR_PAID_EXPENSES = 'paid_expenses'
     INDICATOR_CHOICES = [
-        (INDICATOR_REVENUE, 'Faturamento'),
+        (INDICATOR_REVENUE, 'Receita líquida'),
         (INDICATOR_PAID_EXPENSES, 'Gastos'),
     ]
 
