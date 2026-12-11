@@ -1,82 +1,53 @@
 {% extends "base.html" %}
-{% load l10n %}
+{% load static %}
 
 {% block title %}Projeção - Controle de Caixa{% endblock %}
+
+{% block extra_head %}
+<link rel="stylesheet" href="{% static 'css/ai_assistant/projection.css' %}">
+{% endblock %}
+
 {% block content %}
-<h1 class="h3 mb-2">Projeção</h1>
-<p class="text-muted">Estimativas de receita líquida e gastos pagos com base no histórico da empresa.</p>
+<div class="proj">
+    <header class="proj-header">
+        <div>
+            <h1 class="proj-title">Projeção</h1>
+            <p class="proj-subtitle">{% if days %}Projeção de {{ month|date:"m/Y" }} &middot; {% endif %}Estimativas de receita líquida e gastos pagos com base no histórico da empresa.</p>
+        </div>
+        <div class="proj-month-nav">
+            {% if days %}<a class="proj-nav-btn" href="?month={{ previous_month_key }}" aria-label="Mês anterior">&lsaquo;</a>{% endif %}
+            <form method="get">
+                <label for="{{ form.month.id_for_label }}" class="proj-sr-only">{{ form.month.label }}</label>
+                {{ form.month }}
+                <button class="btn btn-primary" type="submit">Ver projeção</button>
+            </form>
+            {% if days %}<a class="proj-nav-btn" href="?month={{ next_month_key }}" aria-label="Próximo mês">&rsaquo;</a>{% endif %}
+        </div>
+    </header>
+    {% for error in form.month.errors %}<div class="alert alert-danger">{{ error }}</div>{% endfor %}
 
-<form method="get" class="row g-2 align-items-end mb-4">
-    <div class="col-12 col-sm-auto">
-        <label for="{{ form.month.id_for_label }}" class="form-label">{{ form.month.label }}</label>
-        {{ form.month }}
-        {% for error in form.month.errors %}<div class="text-danger">{{ error }}</div>{% endfor %}
+    {% if days %}
+    <details class="proj-note">
+        <summary>Como é calculado</summary>
+        <p>A projeção usa a média de até três datas encerradas, anteriores ao mês selecionado, com o mesmo dia do mês e da semana. Dias sem lançamentos dentro do histórico contam como zero: registros incompletos podem distorcer as médias.</p>
+        <p><strong>Valores estimados não são resultados realizados nem garantias.</strong></p>
+    </details>
+
+    {% if projected_count %}
+        {% include "ai_assistant/_projection_summary.html" %}
+        {% include "ai_assistant/_projection_calendar.html" %}
+        {% include "ai_assistant/_projection_details.html" %}
+    {% else %}
+    <div class="proj-empty">
+        <svg viewBox="0 0 24 24" width="40" height="40" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="17" rx="2"/><line x1="3" y1="10" x2="21" y2="10"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="16" y1="2" x2="16" y2="6"/></svg>
+        <strong>Não há histórico suficiente para projetar este mês</strong>
+        <p>Receita, gastos e diferença: R$ 0,00 por falta de dados. Lance receitas e marque contas como pagas para gerar estimativas.</p>
     </div>
-    <div class="col-12 col-sm-auto"><button class="btn btn-primary" type="submit">Ver projeção</button></div>
-</form>
+    {% endif %}
+    {% endif %}
+</div>
+{% endblock %}
 
-{% if days %}
-<div class="alert alert-info">
-    A projeção usa a média de até três datas encerradas, anteriores ao mês selecionado,
-    com o mesmo dia do mês e da semana. Dias sem lançamentos dentro do histórico contam
-    como zero: registros incompletos podem distorcer as médias. Valores estimados não
-    são resultados realizados nem garantias.
-</div>
-<h2 class="h5">Projeção de {{ month|date:"m/Y" }}</h2>
-{% if projected_count %}
-<div class="card mb-3">
-    <div class="card-body">
-        <strong>{% if missing_count %}Total parcial{% else %}Total estimado{% endif %}</strong>
-        ({{ projected_count }} de {{ days|length }} dias):
-        Receita líquida R$ {{ revenue_total|floatformat:2 }} ·
-        Gastos R$ {{ expense_total|floatformat:2 }} ·
-        Diferença R$ {{ difference_total|floatformat:2 }}
-        {% if missing_count %}<div class="text-warning-emphasis">Dias sem estimativa não estão incluídos no total.</div>{% endif %}
-    </div>
-</div>
-{% else %}
-<div class="alert alert-warning">Não há histórico suficiente para projetar este mês. Receita, gastos e diferença: R$ 0,00 por falta de dados.</div>
-{% endif %}
-
-<div class="table-responsive">
-    <table class="table table-striped align-middle">
-        <caption>Projeção diária e datas históricas utilizadas</caption>
-        <thead>
-            <tr><th scope="col">Data</th><th scope="col">Dia da semana</th><th scope="col">Receita líquida estimada</th><th scope="col">Gastos estimados</th><th scope="col">Diferença estimada</th><th scope="col">Histórico</th></tr>
-        </thead>
-        <tbody>
-        {% for day in days %}
-            <tr>
-                <th scope="row">{{ day.date|date:"d/m/Y" }}</th>
-                <td>{{ day.weekday|capfirst }}</td>
-                {% if day.samples %}
-                <td>R$ {{ day.revenue|floatformat:2 }}</td>
-                <td>R$ {{ day.expense|floatformat:2 }}</td>
-                <td>R$ {{ day.difference|floatformat:2 }}</td>
-                <td>
-                    <div class="small">
-                        <strong>{{ day.samples|length }}/3 datas utilizadas{% if day.samples|length < 3 %} — histórico limitado{% endif %}</strong>
-                        <ul class="mb-0 ps-3">
-                        {% for sample in day.samples %}
-                            <li>
-                                <strong>{{ sample.date|date:"d/m/Y" }}</strong><br>
-                                Receita líquida: R$ {{ sample.revenue|floatformat:2 }}<br>
-                                Gastos pagos: R$ {{ sample.expense|floatformat:2 }}
-                            </li>
-                        {% endfor %}
-                        </ul>
-                    </div>
-                </td>
-                {% else %}
-                <td>R$ {{ day.revenue|floatformat:2 }}</td>
-                <td>R$ {{ day.expense|floatformat:2 }}</td>
-                <td>R$ {{ day.difference|floatformat:2 }}</td>
-                <td>Sem datas correspondentes no histórico; valores zerados por falta de dados.</td>
-                {% endif %}
-            </tr>
-        {% endfor %}
-        </tbody>
-    </table>
-</div>
-{% endif %}
+{% block extra_scripts %}
+{% if projected_count %}<script src="{% static 'js/ai_assistant/projection.js' %}" defer></script>{% endif %}
 {% endblock %}

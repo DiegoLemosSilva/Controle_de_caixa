@@ -1,0 +1,49 @@
+<div class="proj-legend" aria-label="Legenda">
+    <span class="proj-legend__item"><span class="proj-dot proj-dot--full"></span>3 datas usadas</span>
+    <span class="proj-legend__item"><span class="proj-dot proj-dot--limited"></span>Histórico limitado</span>
+    <span class="proj-legend__item"><span class="proj-dot proj-dot--none"></span>Sem dados</span>
+</div>
+
+<div class="proj-weekdays" aria-hidden="true">
+    <span>Seg</span><span>Ter</span><span>Qua</span><span>Qui</span><span>Sex</span><span>Sáb</span><span>Dom</span>
+</div>
+
+{% for week in weeks %}
+<section class="proj-week" aria-label="Semana de {{ week.start|date:'d/m' }} a {{ week.end|date:'d/m' }}">
+    <div class="proj-week__header">
+        <h3>{{ week.start|date:"d/m" }} a {{ week.end|date:"d/m" }}</h3>
+        {% if week.estimated_count %}<span class="{% if week.difference > 0 %}is-positive{% elif week.difference < 0 %}is-negative{% endif %}">R$ {{ week.difference|floatformat:"2g" }}</span>{% endif %}
+    </div>
+    <div class="proj-week__grid">
+        {% for day in week.slots %}
+        {% if day %}
+        <button type="button"
+                class="proj-day proj-day--{{ day.tone }}{% if day.confidence == 'none' %} proj-day--none{% endif %}{% if day.is_weekend %} proj-day--weekend{% endif %}{% if day.date == today %} proj-day--today{% endif %}"
+                data-proj-day="proj-tpl-{{ day.date|date:'Ymd' }}"
+                data-proj-title="{{ day.date|date:'d/m/Y' }} · {{ day.weekday|capfirst }}"
+                aria-label="{{ day.date|date:'d/m/Y' }}, {{ day.weekday }}: ver detalhes">
+            <span class="proj-day__top">
+                <span><span class="proj-day__number">{{ day.date|date:"d" }}</span> <span class="proj-day__weekday">{{ day.weekday|capfirst }}</span></span>
+                <span class="proj-dot proj-dot--{{ day.confidence }}" title="{% if day.confidence == 'full' %}3 datas utilizadas{% elif day.confidence == 'limited' %}Histórico limitado{% else %}Sem dados{% endif %}"></span>
+            </span>
+            {% if day.samples %}
+            <span class="proj-day__result">R$ {{ day.difference|floatformat:"2g" }}</span>
+            <span class="proj-day__lines"><span>Receita R$ {{ day.revenue|floatformat:"2g" }}</span><span class="d-block">Gastos R$ {{ day.expense|floatformat:"2g" }}</span></span>
+            {% else %}
+            <span class="proj-day__nodata">sem dados</span>
+            {% endif %}
+        </button>
+        {% else %}
+        <span class="proj-empty-slot"></span>
+        {% endif %}
+        {% endfor %}
+    </div>
+    {% if week.estimated_count %}
+    <div class="proj-week__total">
+        <span>Semana: receita <strong>R$ {{ week.revenue|floatformat:"2g" }}</strong></span>
+        <span>gastos <strong>R$ {{ week.expense|floatformat:"2g" }}</strong></span>
+        <span>resultado <strong>R$ {{ week.difference|floatformat:"2g" }}</strong></span>
+    </div>
+    {% endif %}
+</section>
+{% endfor %}

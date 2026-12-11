@@ -1,3 +1,4 @@
+import re
 from datetime import date
 from decimal import Decimal
 from unittest.mock import patch
@@ -50,21 +51,39 @@ class ProjectionViewTests(TestCase):
                 created_by=self.user, status=Payable.STATUS_PAID,
             )
         response = self.client.get(self.url, {'month': '2026-12'})
-        row = next(row for row in response.content.decode().split('<tr>') if '10/12/2026' in row)
-        self.assertNotIn('<details>', row)
+        content = response.content.decode()
+        match = re.search(r'<template id="proj-tpl-20261210">(.*?)</template>', content, re.DOTALL)
+        self.assertIsNotNone(match)
+        detail = match.group(1)
         for day, revenue, expense in historical:
-            self.assertIn(day.strftime('%d/%m/%Y'), row)
-            self.assertIn(f'Receita líquida: R$ {revenue.replace(".", ",")}', row)
-            self.assertIn(f'Gastos pagos: R$ {expense.replace(".", ",")}', row)
-        self.assertIn('3/3 datas utilizadas', row)
+            self.assertIn(day.strftime('%d/%m/%Y'), detail)
+            self.assertIn(f'Receita líquida: R$ {revenue.replace(".", ",")}', detail)
+            self.assertIn(f'Gastos pagos: R$ {expense.replace(".", ",")}', detail)
+        self.assertIn('3/3 datas utilizadas', detail)
+        self.assertContains(response, 'data-proj-day="proj-tpl-20261210"')
+        self.assertNotContains(response, '<table')
+
+    @patch('apps.ai_assistant.projection.timezone.localdate', return_value=date(2026, 12, 10))
+    def test_summary_and_month_navigation(self, mock_today):
+        create_revenue(self.business, self.user, date(2026, 9, 10), 'pix', Decimal('300'))
+        response = self.client.get(self.url, {'month': '2026-12'})
+        self.assertContains(response, 'Receita líquida estimada')
+        self.assertContains(response, 'Resultado estimado')
+        self.assertContains(response, 'dias com histórico')
+        self.assertContains(response, 'href="?month=2026-11"')
+        self.assertContains(response, 'href="?month=2027-01"')
+        self.assertContains(response, 'js/ai_assistant/projection.js')
+        self.assertContains(response, 'css/ai_assistant/projection.css')
+        self.assertNotContains(response, 'echarts')
+        self.assertEqual(response.context['difference_tone'], 'positive')
 
     def test_no_history(self):
         response = self.client.get(self.url, {'month': '2026-12'})
         self.assertContains(response, 'Não há histórico suficiente')
-        row = next(row for row in response.content.decode().split('<tr>') if '10/12/2026' in row)
-        self.assertEqual(row.count('R$ 0,00'), 3)
-        self.assertIn('valores zerados por falta de dados', row)
+        self.assertContains(response, 'R$ 0,00 por falta de dados')
         self.assertNotContains(response, 'Total estimado')
+        self.assertNotContains(response, 'data-proj-day=')
+        self.assertNotContains(response, 'js/ai_assistant/projection.js')
 
     def test_invalid_month(self):
         response = self.client.get(self.url, {'month': '2026-99'})

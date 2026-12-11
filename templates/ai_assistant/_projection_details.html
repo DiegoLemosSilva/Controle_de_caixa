@@ -1,0 +1,35 @@
+<div class="offcanvas offcanvas-end" tabindex="-1" id="projDetail" aria-labelledby="projDetailTitle">
+    <div class="offcanvas-header">
+        <h2 class="offcanvas-title h5" id="projDetailTitle">Detalhes do dia</h2>
+        <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Fechar detalhes"></button>
+    </div>
+    <div class="offcanvas-body" id="projDetailBody"></div>
+</div>
+
+{% for day in days %}
+<template id="proj-tpl-{{ day.date|date:'Ymd' }}">
+    {% if day.samples %}
+    <div class="proj-detail__summary">
+        <div class="proj-detail__box is-positive"><span>Receita líquida</span><strong>R$ {{ day.revenue|floatformat:"2g" }}</strong></div>
+        <div class="proj-detail__box"><span>Gastos</span><strong>R$ {{ day.expense|floatformat:"2g" }}</strong></div>
+        <div class="proj-detail__box is-{{ day.tone }}"><span>Resultado</span><strong>R$ {{ day.difference|floatformat:"2g" }}</strong></div>
+    </div>
+    <h3 class="proj-detail__title">{{ day.samples|length }}/3 datas utilizadas</h3>
+    <ul class="proj-detail__samples">
+        {% for sample in day.samples %}
+        <li class="proj-detail__sample">
+            <strong>{{ sample.date|date:"d/m/Y" }}</strong>
+            <span>Receita líquida: R$ {{ sample.revenue|floatformat:"2g" }}</span>
+            <span>Gastos pagos: R$ {{ sample.expense|floatformat:"2g" }}</span>
+        </li>
+        {% endfor %}
+    </ul>
+    {% if day.samples|length < 3 %}
+    <div class="proj-detail__warning">Histórico limitado: há menos de três datas para comparar, então a estimativa é menos confiável.</div>
+    {% endif %}
+    <p class="proj-detail__disclaimer">Média simples das datas acima. É uma estimativa, não um resultado realizado nem uma garantia.</p>
+    {% else %}
+    <div class="proj-detail__warning">Sem datas correspondentes no histórico; valores zerados por falta de dados. Este dia não entra nos totais do mês.</div>
+    {% endif %}
+</template>
+{% endfor %}

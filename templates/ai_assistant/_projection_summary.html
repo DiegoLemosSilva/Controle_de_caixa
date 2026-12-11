@@ -1,0 +1,23 @@
+<section class="proj-summary" aria-label="Resumo do mês">
+    <div class="proj-stat proj-stat--revenue">
+        <div class="proj-stat__label">Receita líquida estimada</div>
+        <div class="proj-stat__value">R$ {{ revenue_total|floatformat:"2g" }}</div>
+        <div class="proj-stat__hint">Soma dos dias com estimativa</div>
+    </div>
+    <div class="proj-stat proj-stat--expense">
+        <div class="proj-stat__label">Gastos estimados</div>
+        <div class="proj-stat__value">R$ {{ expense_total|floatformat:"2g" }}</div>
+        <div class="proj-stat__hint">Contas pagas, pela data de vencimento</div>
+    </div>
+    <div class="proj-stat proj-stat--result is-{{ difference_tone }}">
+        <div class="proj-stat__label">Resultado estimado</div>
+        <div class="proj-stat__value">R$ {{ difference_total|floatformat:"2g" }}</div>
+        <div class="proj-stat__hint">Receita menos gastos</div>
+    </div>
+    <div class="proj-stat">
+        <div class="proj-stat__label">{% if missing_count %}Estimativa parcial{% else %}Estimativa completa{% endif %}</div>
+        <div class="proj-stat__value">{{ projected_count }} de {{ days|length }}</div>
+        <div class="proj-stat__hint">dias com histórico{% if missing_count %}; os demais não entram nos totais{% endif %}</div>
+        <progress class="proj-meter" value="{{ confidence_percent }}" max="100" aria-label="Dias com histórico">{{ confidence_percent }}%</progress>
+    </div>
+</section>
