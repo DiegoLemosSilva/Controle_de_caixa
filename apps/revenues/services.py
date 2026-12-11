@@ -195,15 +195,16 @@ def active_machines(business):
 # --- Indicadores do período (usados pela assistente de IA) -------------
 
 def paid_expenses_total(business, start_date, end_date):
-    """Valor das despesas efetivamente pagas (contas a pagar) no período."""
-    from apps.payables.models import PayablePayment
+    """Soma das contas a pagar com situação "Paga", pela data de vencimento, no período."""
+    from apps.payables.models import Payable
 
-    qs = PayablePayment.objects.filter(
-        payable__business=business,
-        paid_at__date__gte=start_date,
-        paid_at__date__lte=end_date,
-    ).exclude(status=PayablePayment.STATUS_CANCELLED)
-    return qs.aggregate(total=Sum('amount'))['total'] or ZERO
+    qs = Payable.objects.filter(
+        business=business,
+        status=Payable.STATUS_PAID,
+        due_date__gte=start_date,
+        due_date__lte=end_date,
+    )
+    return qs.aggregate(total=Sum('original_amount'))['total'] or ZERO
 
 
 def pending_receivables_total(business):
@@ -217,16 +218,11 @@ def pending_receivables_total(business):
 
 
 def pending_payables_total(business):
-    """Soma do saldo em aberto das contas a pagar, na data atual."""
+    """Soma das contas a pagar ainda não pagas (exclui canceladas)."""
     from apps.payables.models import Payable
 
-    qs = Payable.objects.filter(business=business).exclude(
-        status__in=[Payable.STATUS_PAID, Payable.STATUS_CANCELLED]
-    )
-    total = ZERO
-    for payable in qs:
-        total += payable.balance
-    return total
+    qs = Payable.objects.filter(business=business, status=Payable.STATUS_PENDING)
+    return qs.aggregate(total=Sum('original_amount'))['total'] or ZERO
 
 
 def build_summary(business, start_date, end_date):

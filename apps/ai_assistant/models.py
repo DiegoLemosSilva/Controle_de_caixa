@@ -28,6 +28,7 @@ class AnalysisTemplate(models.Model):
     TYPE_PLAN_VS_ACTUAL = 'plan_vs_actual'
     TYPE_ALERTS = 'alerts'
     TYPE_WEEKDAY_SUGGESTION = 'weekday_suggestion'
+    TYPE_MONTHLY_PROJECTION = 'monthly_projection'
 
     TYPE_CHOICES = [
         (TYPE_MONTHLY_SUMMARY, 'Resumo do mês atual'),
@@ -36,6 +37,7 @@ class AnalysisTemplate(models.Model):
         (TYPE_PLAN_VS_ACTUAL, 'Planejado vs. Realizado'),
         (TYPE_ALERTS, 'Alertas de vencidos e fiado'),
         (TYPE_WEEKDAY_SUGGESTION, 'Sugestão de planejamento por dia da semana'),
+        (TYPE_MONTHLY_PROJECTION, 'Projeção de receitas e gastos'),
     ]
 
     analysis_type = models.CharField(

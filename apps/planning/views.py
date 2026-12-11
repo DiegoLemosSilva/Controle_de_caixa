@@ -47,44 +47,33 @@ def _revenue_actuals_by_date(business, year, month):
 
 def _expenses_actuals_by_date(business, year, month):
     """
-    Gastos (despesas pagas) de cada dia do mês, somados pela DATA
-    PREVISTA DE PAGAMENTO da conta (Payable.due_date), e não pela data
-    em que o pagamento foi efetivamente registrado no sistema.
-
-    Isso é intencional e específico do Planejamento: uma conta prevista
-    para o dia 18, quando marcada como paga em qualquer outro dia,
-    deve aparecer como Realizado no dia 18 (sua data prevista), não no
-    dia em que o usuário clicou em "Marcar como paga". Quando mais de
-    um pagamento (de uma mesma conta ou de contas diferentes) cai na
-    mesma data prevista, os valores se somam.
-
-    Esse cálculo é isolado da função paid_expenses_total (usada em
-    outras partes do sistema, como indicadores de fluxo de caixa real),
-    que continua baseada na data efetiva do pagamento.
+    Gastos (despesas pagas) de cada dia do mês: soma do valor das contas
+    com situação "Paga", agrupadas pela DATA PREVISTA (Payable.due_date).
+    Quando mais de uma conta cai na mesma data, os valores se somam.
     """
     import calendar
     from decimal import Decimal
 
     from django.db.models import Sum
 
-    from apps.payables.models import PayablePayment
+    from apps.payables.models import Payable
 
     _, last_day = calendar.monthrange(year, month)
     actuals = {date(year, month, day): Decimal('0.00') for day in range(1, last_day + 1)}
 
-    payments_by_due_date = (
-        PayablePayment.objects.filter(
-            payable__business=business,
-            payable__due_date__year=year,
-            payable__due_date__month=month,
+    paid_by_due_date = (
+        Payable.objects.filter(
+            business=business,
+            status=Payable.STATUS_PAID,
+            due_date__year=year,
+            due_date__month=month,
         )
-        .exclude(status=PayablePayment.STATUS_CANCELLED)
-        .values('payable__due_date')
-        .annotate(total=Sum('amount'))
+        .values('due_date')
+        .annotate(total=Sum('original_amount'))
     )
 
-    for row in payments_by_due_date:
-        actuals[row['payable__due_date']] = row['total']
+    for row in paid_by_due_date:
+        actuals[row['due_date']] = row['total']
 
     return actuals
 

@@ -1,8 +1,7 @@
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
-from django.test import Client, TestCase
-from django.urls import reverse
+from django.test import TestCase
 
 from apps.businesses.models import Business, BusinessOwner
 
@@ -13,15 +12,6 @@ User = get_user_model()
 
 
 class AIAssistantFailureHandlingTests(TestCase):
-    """
-    Garante que falhas da API Gemini sejam tratadas sem interromper o
-    funcionamento financeiro do sistema (AGENTS.md seção 14).
-
-    A chamada automática via API (`ask`) é mantida no código para uso
-    futuro, mesmo não sendo mais usada pelas views padrão (que agora
-    apenas geram o prompt para cópia manual).
-    """
-
     def setUp(self):
         self.business = Business.objects.create(name='Empresa Teste')
         self.user = User.objects.create_user(username='operador', password='senha12345')
@@ -31,9 +21,7 @@ class AIAssistantFailureHandlingTests(TestCase):
     def test_ask_raises_when_disabled(self, mock_settings):
         mock_settings.GEMINI_ENABLED = False
         mock_settings.GEMINI_API_KEY = ''
-
         from .services import GeminiUnavailableError
-
         with self.assertRaises(GeminiUnavailableError):
             ask(self.business, self.user, 'Pergunta de teste')
 
@@ -50,22 +38,15 @@ class AIAssistantFailureHandlingTests(TestCase):
     @patch('apps.ai_assistant.services.is_ai_enabled', return_value=True)
     def test_api_failure_is_logged_and_does_not_raise(self, _mock_enabled, mock_call):
         mock_call.side_effect = Exception('Timeout simulado da API')
-
         answer = ask(self.business, self.user, 'Pergunta de teste')
-
         self.assertIn('Não foi possível obter uma resposta', answer)
-
         interaction = AIInteraction.objects.get(business=self.business)
         self.assertFalse(interaction.success)
         self.assertIn('Timeout simulado', interaction.error_message)
 
 
 class GeneratePromptTests(TestCase):
-    """
-    Garante que a geração do prompt para cópia manual monta o texto
-    correto a partir do template e dos dados financeiros, sem chamar
-    nenhum serviço externo de IA.
-    """
+    """Preserva os testes dos serviços legados, sem expô-los na interface."""
 
     def setUp(self):
         self.business = Business.objects.create(name='Empresa Teste')
@@ -81,7 +62,6 @@ class GeneratePromptTests(TestCase):
 
     def test_generate_prompt_records_interaction_without_response(self):
         generate_prompt(self.business, self.user, self.template)
-
         interaction = AIInteraction.objects.get(
             business=self.business, analysis_type=self.template.analysis_type
         )
@@ -96,13 +76,6 @@ class GeneratePromptTests(TestCase):
 
 
 class WeekdaySuggestionContextTests(TestCase):
-    """
-    Garante que a análise de sugestão por dia da semana avisa claramente
-    quando não há dados suficientes nos últimos 3 meses completos, em
-    vez de apresentar uma tabela zerada sem contexto (AGENTS.md seção 14:
-    não apresentar estimativas sem dados como se fossem valores reais).
-    """
-
     def setUp(self):
         self.business = Business.objects.create(name='Empresa Nova')
 
@@ -116,11 +89,6 @@ class WeekdaySuggestionContextTests(TestCase):
 
 
 class AnalysisTemplateSeededTests(TestCase):
-    """
-    Garante que as análises iniciais foram criadas pela migração de dados
-    e que o admin pode gerenciá-las.
-    """
-
     def test_all_initial_templates_exist(self):
         expected = [
             AnalysisTemplate.TYPE_MONTHLY_SUMMARY,
@@ -136,82 +104,8 @@ class AnalysisTemplateSeededTests(TestCase):
                 f'Template {analysis_type} não encontrado.',
             )
 
-    def test_all_initial_templates_are_active_by_default(self):
+    def test_only_projection_is_active_by_default(self):
         self.assertEqual(
-            AnalysisTemplate.objects.filter(is_active=True).count(),
-            6,
+            list(AnalysisTemplate.objects.filter(is_active=True).values_list('analysis_type', flat=True)),
+            [AnalysisTemplate.TYPE_MONTHLY_PROJECTION],
         )
-
-
-class AnalysisListViewTests(TestCase):
-    """Garante que a tela do Assistente IA exibe as análises disponíveis."""
-
-    def setUp(self):
-        self.business = Business.objects.create(name='Empresa Teste')
-        self.user = User.objects.create_user(username='gerente', password='senha12345')
-        BusinessOwner.objects.create(user=self.user, business=self.business)
-        self.client = Client()
-        self.client.login(username='gerente', password='senha12345')
-
-    def test_analysis_list_view_loads(self):
-        response = self.client.get(reverse('ai_assistant:analysis_list'))
-        self.assertEqual(response.status_code, 200)
-        self.assertIn('templates', response.context)
-
-    def test_all_active_templates_shown(self):
-        response = self.client.get(reverse('ai_assistant:analysis_list'))
-        self.assertEqual(
-            response.context['templates'].count(),
-            AnalysisTemplate.objects.filter(is_active=True).count(),
-        )
-
-    def test_inactive_template_not_shown(self):
-        tpl = AnalysisTemplate.objects.first()
-        tpl.is_active = False
-        tpl.save()
-
-        response = self.client.get(reverse('ai_assistant:analysis_list'))
-        for t in response.context['templates']:
-            self.assertNotEqual(t.analysis_type, tpl.analysis_type)
-
-        tpl.is_active = True
-        tpl.save()
-
-
-class RunAnalysisViewTests(TestCase):
-    """
-    Garante que executar uma análise apenas monta o prompt (sem chamar
-    IA externa) e o exibe na tela de resultado para cópia manual.
-    """
-
-    def setUp(self):
-        self.business = Business.objects.create(name='Empresa Teste')
-        self.user = User.objects.create_user(username='gerente', password='senha12345')
-        BusinessOwner.objects.create(user=self.user, business=self.business)
-        self.client = Client()
-        self.client.login(username='gerente', password='senha12345')
-        self.template = AnalysisTemplate.objects.get(
-            analysis_type=AnalysisTemplate.TYPE_MONTHLY_SUMMARY
-        )
-
-    def test_run_analysis_does_not_call_external_api(self):
-        with patch('apps.ai_assistant.services._call_gemini') as mock_call:
-            response = self.client.post(
-                reverse('ai_assistant:run_analysis', args=[self.template.analysis_type])
-            )
-            mock_call.assert_not_called()
-        self.assertRedirects(
-            response,
-            reverse('ai_assistant:analysis_result', args=[self.template.analysis_type]),
-        )
-
-    def test_result_view_shows_generated_prompt(self):
-        self.client.post(
-            reverse('ai_assistant:run_analysis', args=[self.template.analysis_type])
-        )
-        response = self.client.get(
-            reverse('ai_assistant:analysis_result', args=[self.template.analysis_type])
-        )
-        self.assertEqual(response.status_code, 200)
-        self.assertIsNotNone(response.context['result'])
-        self.assertIn('Receitas (valor líquido', response.context['result'])

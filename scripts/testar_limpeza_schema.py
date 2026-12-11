@@ -34,7 +34,7 @@ from django.utils import timezone
 from apps.ai_assistant.models import AIInteraction
 from apps.businesses.models import Business, BusinessOwner
 from apps.customers.models import Customer
-from apps.payables.models import Payable, PayablePayment
+from apps.payables.models import Payable
 from apps.planning.models import FinancialPlan
 from apps.receivables.models import Receivable, ReceivablePayment
 from apps.revenues.models import CardMachine, Revenue
@@ -90,8 +90,7 @@ with transaction.atomic():
         FinancialPlan.objects.create(business=business_a, indicator=FinancialPlan.INDICATOR_REVENUE, date=today, planned_amount=Decimal('10')),
         AIInteraction.objects.create(business=business_a, user=user_a, prompt='Fictício'),
     ]
-    payable = Payable.objects.create(business=business_a, description='Fictício', original_amount=Decimal('10'), due_date=today, created_by=user_a)
-    records.append(PayablePayment.objects.create(payable=payable, amount=Decimal('5'), method='pix', paid_at=now, paid_by=user_a))
+    payable = Payable.objects.create(business=business_a, description='Fictício', original_amount=Decimal('10'), due_date=today, created_by=user_a, status=Payable.STATUS_PAID)
     group = Group.objects.create(name='Grupo fictício')
     user_a.groups.add(group)
     session_a = SessionStore()

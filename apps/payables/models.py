@@ -73,6 +73,7 @@ class PayableSeries(TimestampedModel):
     # sem afetar as já criadas. Sempre True para parceladas (não há
     # geração contínua a pausar).
     is_active = models.BooleanField('Gerando novas ocorrências', default=True)
+    generation_end = models.DateField('Encerrar geração a partir de', null=True, blank=True)
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         verbose_name='Criada por',
@@ -104,7 +105,8 @@ class Payable(TimestampedModel):
     Uma conta a pagar.
 
     A criação de uma conta a pagar NÃO representa saída de caixa. A
-    saída só ocorre quando um PayablePayment é efetivamente registrado.
+    saída só ocorre quando a conta é marcada como "Paga" (situação
+    paga ou não paga, sem pagamento parcial).
     """
 
     STATUS_PENDING = 'pending'
@@ -155,6 +157,7 @@ class Payable(TimestampedModel):
     installment_number = models.PositiveSmallIntegerField(
         'Número da parcela', null=True, blank=True
     )
+    scheduled_date = models.DateField('Data original da recorrência', null=True, blank=True)
     # Marca que esta ocorrência foi editada manualmente de forma
     # divergente do "molde" da série (valor ou data diferentes).
     # Edições em massa da série nunca sobrescrevem ocorrências com
@@ -182,13 +185,12 @@ class Payable(TimestampedModel):
 
     @property
     def paid_amount(self):
-        total = self.payments.exclude(
-            status=PayablePayment.STATUS_CANCELLED
-        ).aggregate(total=models.Sum('amount'))['total']
-        return total or 0
+        return self.original_amount if self.status == self.STATUS_PAID else 0
 
     @property
     def balance(self):
+        if self.status == self.STATUS_CANCELLED:
+            return 0
         return self.original_amount - self.paid_amount
 
     @property
@@ -207,46 +209,14 @@ class Payable(TimestampedModel):
         return self.status
 
 
-class PayablePayment(TimestampedModel):
-    """Pagamento (total ou parcial) de uma conta a pagar."""
+class SuppressedOccurrence(TimestampedModel):
+    """Marca de uma ocorrência excluída, para não recriá-la."""
 
-    STATUS_ACTIVE = 'active'
-    STATUS_CANCELLED = 'cancelled'
-    STATUS_CHOICES = [
-        (STATUS_ACTIVE, 'Ativo'),
-        (STATUS_CANCELLED, 'Cancelado'),
-    ]
-
-    payable = models.ForeignKey(
-        Payable,
-        verbose_name='Conta a pagar',
-        on_delete=models.CASCADE,
-        related_name='payments',
-    )
-    amount = models.DecimalField(
-        'Valor pago',
-        max_digits=MONEY_MAX_DIGITS,
-        decimal_places=MONEY_DECIMAL_PLACES,
-    )
-    paid_at = models.DateTimeField('Pago em')
-    paid_by = models.ForeignKey(
-        settings.AUTH_USER_MODEL,
-        verbose_name='Registrado por',
-        on_delete=models.PROTECT,
-        related_name='payable_payments_registered',
-    )
-    status = models.CharField(
-        'Situação', max_length=20, choices=STATUS_CHOICES, default=STATUS_ACTIVE
-    )
+    series = models.ForeignKey(PayableSeries, on_delete=models.CASCADE, related_name='suppressed_occurrences')
+    scheduled_date = models.DateField('Data original')
+    deleted_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
 
     class Meta:
-        verbose_name = 'Pagamento de conta a pagar'
-        verbose_name_plural = 'Pagamentos de contas a pagar'
-        ordering = ['paid_at']
-
-    def __str__(self):
-        return f'Pagamento de R$ {self.amount} em {self.paid_at:%d/%m/%Y}'
-
-    def clean(self):
-        if self.amount is not None and self.amount <= 0:
-            raise ValidationError('O valor do pagamento deve ser maior que zero.')
+        constraints = [
+            models.UniqueConstraint(fields=['series', 'scheduled_date'], name='unique_suppressed_payable_occurrence'),
+        ]

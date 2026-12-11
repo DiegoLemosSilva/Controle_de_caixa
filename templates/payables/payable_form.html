@@ -31,6 +31,14 @@
                 {{ form.supplier_name }}
             </div>
             <div class="mb-3">
+                <label class="form-label">Valor</label>
+                {{ form.original_amount }}
+                {% if form.original_amount.errors %}<div class="text-danger small">{{ form.original_amount.errors|join:" " }}</div>{% endif %}
+                {% if object.status == 'paid' %}
+                <div class="form-text">Esta conta está paga: o novo valor também altera o total de gastos.</div>
+                {% endif %}
+            </div>
+            <div class="mb-3">
                 <label class="form-label">Data prevista para pagamento</label>
                 {{ form.due_date }}
             </div>

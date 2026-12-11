@@ -1,41 +1,82 @@
 {% extends "base.html" %}
-{% load static %}
+{% load l10n %}
 
-{% block title %}Assistente IA - Controle de Caixa{% endblock %}
-
-{% block extra_head %}
-<link rel="stylesheet" href="{% static 'css/ai_assistant/analysis.css' %}">
-{% endblock %}
-
+{% block title %}Projeção - Controle de Caixa{% endblock %}
 {% block content %}
-<h1 class="h3 mb-2">Assistente financeira (IA)</h1>
-<p class="text-muted mb-4">
-    Escolha uma análise abaixo. O sistema monta um texto com os dados do seu
-    negócio, que você pode copiar e colar em uma IA de sua preferência
-    (ChatGPT, Gemini, Copilot etc.) para obter a análise completa.
-</p>
+<h1 class="h3 mb-2">Projeção</h1>
+<p class="text-muted">Estimativas de receita líquida e gastos pagos com base no histórico da empresa.</p>
 
-<div class="row g-3">
-    {% for tpl in templates %}
-    <div class="col-12 col-md-6 col-xl-4">
-        <div class="card h-100 border shadow-sm">
-            <div class="card-body d-flex flex-column">
-                <h2 class="h6 fw-bold mb-1">{{ tpl.name }}</h2>
-                <p class="text-muted small flex-grow-1 mb-3">{{ tpl.description }}</p>
-                <form method="post" action="{% url 'ai_assistant:run_analysis' tpl.analysis_type %}">
-                    {% csrf_token %}
-                    <button type="submit" class="btn btn-primary btn-sm w-100">
-                        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="me-1"><circle cx="12" cy="12" r="10"/><path d="m10 8 6 4-6 4V8z"/></svg>
-                        Gerar prompt para IA
-                    </button>
-                </form>
-            </div>
-        </div>
+<form method="get" class="row g-2 align-items-end mb-4">
+    <div class="col-12 col-sm-auto">
+        <label for="{{ form.month.id_for_label }}" class="form-label">{{ form.month.label }}</label>
+        {{ form.month }}
+        {% for error in form.month.errors %}<div class="text-danger">{{ error }}</div>{% endfor %}
     </div>
-    {% empty %}
-    <div class="col-12">
-        <div class="alert alert-info">Nenhuma análise disponível no momento.</div>
-    </div>
-    {% endfor %}
+    <div class="col-12 col-sm-auto"><button class="btn btn-primary" type="submit">Ver projeção</button></div>
+</form>
+
+{% if days %}
+<div class="alert alert-info">
+    A projeção usa a média de até três datas encerradas, anteriores ao mês selecionado,
+    com o mesmo dia do mês e da semana. Dias sem lançamentos dentro do histórico contam
+    como zero: registros incompletos podem distorcer as médias. Valores estimados não
+    são resultados realizados nem garantias.
 </div>
+<h2 class="h5">Projeção de {{ month|date:"m/Y" }}</h2>
+{% if projected_count %}
+<div class="card mb-3">
+    <div class="card-body">
+        <strong>{% if missing_count %}Total parcial{% else %}Total estimado{% endif %}</strong>
+        ({{ projected_count }} de {{ days|length }} dias):
+        Receita líquida R$ {{ revenue_total|floatformat:2 }} ·
+        Gastos R$ {{ expense_total|floatformat:2 }} ·
+        Diferença R$ {{ difference_total|floatformat:2 }}
+        {% if missing_count %}<div class="text-warning-emphasis">Dias sem estimativa não estão incluídos no total.</div>{% endif %}
+    </div>
+</div>
+{% else %}
+<div class="alert alert-warning">Não há histórico suficiente para projetar este mês. Receita, gastos e diferença: R$ 0,00 por falta de dados.</div>
+{% endif %}
+
+<div class="table-responsive">
+    <table class="table table-striped align-middle">
+        <caption>Projeção diária e datas históricas utilizadas</caption>
+        <thead>
+            <tr><th scope="col">Data</th><th scope="col">Dia da semana</th><th scope="col">Receita líquida estimada</th><th scope="col">Gastos estimados</th><th scope="col">Diferença estimada</th><th scope="col">Histórico</th></tr>
+        </thead>
+        <tbody>
+        {% for day in days %}
+            <tr>
+                <th scope="row">{{ day.date|date:"d/m/Y" }}</th>
+                <td>{{ day.weekday|capfirst }}</td>
+                {% if day.samples %}
+                <td>R$ {{ day.revenue|floatformat:2 }}</td>
+                <td>R$ {{ day.expense|floatformat:2 }}</td>
+                <td>R$ {{ day.difference|floatformat:2 }}</td>
+                <td>
+                    <div class="small">
+                        <strong>{{ day.samples|length }}/3 datas utilizadas{% if day.samples|length < 3 %} — histórico limitado{% endif %}</strong>
+                        <ul class="mb-0 ps-3">
+                        {% for sample in day.samples %}
+                            <li>
+                                <strong>{{ sample.date|date:"d/m/Y" }}</strong><br>
+                                Receita líquida: R$ {{ sample.revenue|floatformat:2 }}<br>
+                                Gastos pagos: R$ {{ sample.expense|floatformat:2 }}
+                            </li>
+                        {% endfor %}
+                        </ul>
+                    </div>
+                </td>
+                {% else %}
+                <td>R$ {{ day.revenue|floatformat:2 }}</td>
+                <td>R$ {{ day.expense|floatformat:2 }}</td>
+                <td>R$ {{ day.difference|floatformat:2 }}</td>
+                <td>Sem datas correspondentes no histórico; valores zerados por falta de dados.</td>
+                {% endif %}
+            </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endif %}
 {% endblock %}

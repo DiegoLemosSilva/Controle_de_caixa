@@ -308,7 +308,7 @@ def build_prompt(template, dados):
     return template.prompt_template + '\n\n' + dados
 
 
-def generate_prompt(business, user, template):
+def generate_prompt(business, user, template, projection_month=None):
     """
     Monta o prompt de uma análise pré-programada para cópia manual.
 
@@ -317,11 +317,16 @@ def generate_prompt(business, user, template):
     geração para auditoria (sem resposta, pois a IA não é mais chamada
     pelo backend).
     """
-    context_fn = CONTEXT_BUILDERS.get(template.analysis_type)
-    if context_fn is None:
-        return 'Tipo de análise não reconhecido.'
-
-    dados = context_fn(business)
+    if template.analysis_type == AnalysisTemplate.TYPE_MONTHLY_PROJECTION:
+        if projection_month is None:
+            raise ValueError('Informe o mês da projeção.')
+        from .projection import build_projection_context
+        dados = build_projection_context(business, projection_month.year, projection_month.month)
+    else:
+        context_fn = CONTEXT_BUILDERS.get(template.analysis_type)
+        if context_fn is None:
+            return 'Tipo de análise não reconhecido.'
+        dados = context_fn(business)
     prompt = build_prompt(template, dados)
 
     AIInteraction.objects.create(

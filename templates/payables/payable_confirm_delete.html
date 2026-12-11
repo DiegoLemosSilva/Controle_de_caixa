@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+
+{% block title %}Excluir conta - Controle de Caixa{% endblock %}
+
+{% block content %}
+<h1 class="h3">Excluir conta</h1>
+<p>Conta: <strong>{{ payable.description }}</strong><br>
+Data prevista: {{ payable.due_date|date:"d/m/Y" }}</p>
+<div class="alert alert-warning">
+    A exclusão é definitiva. Se a conta estiver paga, o valor deixa de entrar nos totais de gastos.
+</div>
+<form method="post">
+    {% csrf_token %}
+    {% if payable.series %}
+    <fieldset class="mb-3">
+        <legend class="fs-6">O que deseja excluir?</legend>
+        <div class="form-check">
+            <input class="form-check-input" type="radio" name="scope" id="scope-single" value="single" required>
+            <label class="form-check-label" for="scope-single">Somente este lançamento</label>
+        </div>
+        <div class="form-check">
+            <input class="form-check-input" type="radio" name="scope" id="scope-series" value="series" required>
+            <label class="form-check-label" for="scope-series">Série a partir de {{ payable.due_date|date:"m/Y" }} (inclui todo o mês)</label>
+        </div>
+    </fieldset>
+    <p>Meses anteriores serão preservados. As contas, pagas ou não, serão excluídas a partir do mês escolhido.</p>
+    {% else %}
+    <input type="hidden" name="scope" value="single">
+    {% endif %}
+    <button type="submit" class="btn btn-danger">Confirmar exclusão definitiva</button>
+    <a class="btn btn-outline-secondary" href="{% url 'payables:payable_list' %}?year={{ payable.due_date.year }}&month={{ payable.due_date.month }}">Voltar</a>
+</form>
+{% endblock %}

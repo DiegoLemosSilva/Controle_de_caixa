@@ -9,6 +9,7 @@ urlpatterns = [
     path('nova/', views.PayableCreateView.as_view(), name='payable_create'),
     path('<int:pk>/', views.PayableDetailView.as_view(), name='payable_detail'),
     path('<int:pk>/editar/', views.PayableUpdateView.as_view(), name='payable_update'),
+    path('<int:pk>/excluir/', views.PayableDeleteView.as_view(), name='payable_delete'),
     path('<int:pk>/pagar/', views.PayableMarkAsPaidView.as_view(), name='payable_mark_paid'),
     path('<int:pk>/reabrir/', views.PayableReopenView.as_view(), name='payable_reopen'),
     path('series/<int:pk>/', views.PayableSeriesDetailView.as_view(), name='payable_series_detail'),

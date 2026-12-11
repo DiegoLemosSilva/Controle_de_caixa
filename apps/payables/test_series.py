@@ -345,6 +345,7 @@ class PayableSeriesViewTests(TestCase):
             {
                 'description': 'Internet (editada)',
                 'supplier_name': '',
+                'original_amount': str(payable.original_amount),
                 'due_date': payable.due_date.isoformat(),
             },
         )

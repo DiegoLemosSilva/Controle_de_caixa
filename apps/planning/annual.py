@@ -8,7 +8,7 @@ from decimal import Decimal
 from django.db.models import Sum
 from django.utils import timezone
 
-from apps.payables.models import PayablePayment
+from apps.payables.models import Payable
 from apps.revenues.services import totals_by_day
 
 from .models import FinancialPlan
@@ -43,14 +43,15 @@ def build_annual_summary(business, year, selected_month, today=None):
         planned[row['date'].month, row['indicator']] += row['total']
 
     expenses = defaultdict(lambda: ZERO)
-    payments = (
-        PayablePayment.objects.filter(payable__business=business, payable__due_date__year=year)
-        .exclude(status=PayablePayment.STATUS_CANCELLED)
-        .values('payable__due_date')
-        .annotate(total=Sum('amount'))
+    paid = (
+        Payable.objects.filter(
+            business=business, status=Payable.STATUS_PAID, due_date__year=year
+        )
+        .values('due_date')
+        .annotate(total=Sum('original_amount'))
     )
-    for row in payments:
-        expenses[row['payable__due_date'].month] += row['total']
+    for row in paid:
+        expenses[row['due_date'].month] += row['total']
 
     revenue = _net_revenue_by_month(business, year, today)
 

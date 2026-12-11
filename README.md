@@ -94,7 +94,7 @@ python manage.py create_business_user --username admin --password "SENHA_FORTE" 
 ### Restringir um usuário apenas ao lançamento de Receitas (grupo "Operador")
 
 Para que um usuário (ex: um funcionário) só possa lançar Receitas, sem ver
-Maquininhas, Clientes, Contas a pagar, Planejamento ou o Assistente IA:
+Maquininhas, Clientes, Contas a pagar, Planejamento ou Projeção:
 
 1. Acesse `/admin/auth/group/` e crie (ou confirme que já existe) um grupo
    chamado exatamente **Operador**.
@@ -104,7 +104,7 @@ Maquininhas, Clientes, Contas a pagar, Planejamento ou o Assistente IA:
 
 A partir disso, qualquer tentativa de acessar views fora do lançamento de
 Receitas (Maquininhas, cancelamento de receitas, Clientes, Contas a pagar,
-Planejamento, Assistente IA) retorna erro 403, e esses links desaparecem do
+Planejamento, Projeção) retorna erro 403, e esses links desaparecem do
 menu para esse usuário. Superusuários nunca são afetados por essa restrição,
 mesmo que estejam no grupo.
 
@@ -195,8 +195,7 @@ Os testes cobrem, entre outros pontos exigidos pelo `AGENTS.md`:
 - Cancelamento de receita (preserva histórico, não pode ser repetido) e
   exclusão das receitas canceladas dos totais.
 - Fiado lançado direto, pagamentos parciais e totais (FIFO) sem gerar receita.
-- Pagamentos parciais e totais de contas a pagar.
-- Rejeição de pagamento superior ao saldo devido.
+- Contas a pagar: marcar como paga, reabrir e exclusão (inclusive de séries).
 - Planejamento por dia da semana respeitando o calendário real, com
   os indicadores Receita líquida (das Receitas lançadas) e Gastos
   (despesas pagas).
@@ -223,9 +222,9 @@ tipos de recorrência:
   totalizando R$ 600,00) — o campo "Valor" representa o valor de cada
   parcela, não o total a ser dividido.
 
-Cada ocorrência gerada é uma conta a pagar comum e independente (com
-seu próprio saldo, pagamentos e histórico); a série é apenas o "molde"
-usado para gerar e, opcionalmente, editar várias ocorrências de uma vez.
+Cada ocorrência gerada é uma conta a pagar comum e independente (paga
+ou não paga); a série é apenas o "molde" usado para gerar e,
+opcionalmente, editar várias ocorrências de uma vez.
 
 ### Editar apenas 1 ocorrência vs. editar toda a série
 
@@ -245,29 +244,43 @@ usado para gerar e, opcionalmente, editar várias ocorrências de uma vez.
 - "Cancelar ocorrências futuras" cancela apenas o que ainda não foi
   pago e pausa a geração de novas ocorrências daquela série.
 
-## Assistente IA (geração de prompt para cópia manual)
+### Exclusão definitiva de contas
 
-O Assistente IA (menu "Assistente IA") não envia nenhum dado automaticamente
-a serviços externos. Para cada análise pré-programada, o backend Django
-calcula os indicadores financeiros relevantes e monta um texto (prompt)
-já pronto para ser copiado e colado pelo usuário em qualquer IA de sua
-preferência (ChatGPT, Gemini, Copilot etc.), usando o botão "Copiar texto"
-da tela de resultado.
+Na listagem, o botão Excluir abre uma confirmação. Em uma série, é
+possível excluir somente a ocorrência ou todas as ocorrências desde o
+início do mês selecionado; os meses anteriores são preservados. A geração
+automática não recria ocorrências excluídas.
 
-Essa abordagem foi adotada porque algumas hospedagens (ex.: planos
-gratuitos do PythonAnywhere) restringem chamadas de saída a uma lista
-fixa de domínios, o que impediria o backend de chamar diretamente a API
-de um provedor de IA. Como o backend nunca envia o prompt para nenhum
-serviço externo, nenhuma chave de API é necessária para essa
-funcionalidade, e nenhum dado financeiro deixa o navegador do usuário
-sem que ele decida colar o texto em outro serviço por conta própria.
+Contas pagas ou não pagas podem ser excluídas, sem bloqueio. A exclusão
+é definitiva e não guarda cópia. Se a conta estava paga, seu valor deixa
+de entrar nos totais de gastos. Séries com datas antigas editadas sem data
+original conhecida, ou com datas movidas através do limite selecionado,
+são bloqueadas quando não é possível determinar o período com segurança.
 
-O código de chamada automática à API do Google Gemini (`apps/ai_assistant/services.py`,
-funções `ask`/`run_analysis`/`_call_gemini`) permanece no projeto para uso
-futuro em ambientes sem essa restrição de rede (ex.: Render), mas não é
-utilizado pelas views padrão atualmente. Caso seja reativado, siga as
-variáveis `GEMINI_ENABLED`, `GEMINI_API_KEY`, `GEMINI_MODEL` e
-`GEMINI_TIMEOUT_SECONDS` do `.env.example`.
+### Situação da conta: paga ou não paga
+
+Uma conta a pagar tem apenas duas situações práticas: **paga** ou **não
+paga** (não há pagamento parcial nem registro separado de pagamento). Os
+gastos realizados (Planejamento, Projeção e indicadores) somam o valor das
+contas **pagas**, agrupadas pela **data de vencimento**; o sistema não
+guarda a data em que o pagamento foi feito.
+
+## Projeção de receitas e gastos
+
+A análise **Projeção de receitas e gastos** permite selecionar mês e ano.
+Para cada dia, o sistema calcula médias de receita líquida e despesas pagas
+das até três datas anteriores com o mesmo dia do mês e dia da semana, até o
+início do histórico disponível. São usadas apenas datas encerradas anteriores
+ao mês projetado; receitas e pagamentos cancelados são excluídos. Dias sem
+lançamentos dentro do histórico contam como zero e podem indicar dados
+incompletos. Quando não há amostras, a tabela mostra valores zerados por
+falta de dados, com aviso; totais sem todos os dias são apresentados como parciais.
+Estimativas não são valores realizados nem garantias de resultados.
+
+No menu **Projeção**, selecione mês e ano para consultar a tabela diária,
+os totais estimados e as datas usadas em cada média. A tela não utiliza
+IA nem envia dados a serviços externos. Os registros e serviços legados
+de IA permanecem preservados, mas não são acessados por esta tela.
 
 ## Backup e restauração do PostgreSQL
 
@@ -376,3 +389,6 @@ static/             CSS, JS e arquivos do PWA
   `DATABASE_ADMIN_URL` do `.env`) para conceder as permissões nas tabelas
   `revenues_*` e `receivables_*`. Para novas tabelas, adapte o script
   (ver também `scripts/grant_payableseries_permissions.py`).
+- A tabela `payables_suppressedoccurrence` (migração `payables.0005`)
+  precisa de permissão `SELECT, INSERT, UPDATE, DELETE` e uso da sequência
+  de ID para o papel da aplicação.

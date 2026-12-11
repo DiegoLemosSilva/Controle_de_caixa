@@ -139,6 +139,10 @@
                 </td>
                 <td data-label="Ações" class="text-end payable-table-actions">
                     <div class="payable-quick-actions">
+                        <a href="{% url 'payables:payable_delete' payable.pk %}"
+                           class="payable-icon-btn" aria-label="Excluir conta {{ payable.description }}" title="Excluir">
+                            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2m3 0-1 14H6L5 6m5 4v6m4-6v6"/></svg>
+                        </a>
                         <a
                             href="{% url 'payables:payable_update' payable.pk %}"
                             class="payable-icon-btn"

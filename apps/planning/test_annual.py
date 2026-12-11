@@ -9,7 +9,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from apps.businesses.models import Business, BusinessOwner
-from apps.payables.models import Payable, PayablePayment
+from apps.payables.models import Payable
 from apps.revenues.models import CardMachine
 from apps.revenues.services import cancel_revenue, create_revenue
 
@@ -30,14 +30,10 @@ class AnnualSummaryTests(TestCase):
             business=business, indicator=indicator, date=day, planned_amount=Decimal(amount)
         )
 
-    def _payment(self, business, due_date, amount, status=PayablePayment.STATUS_ACTIVE):
-        payable = Payable.objects.create(
+    def _payment(self, business, due_date, amount, status=Payable.STATUS_PAID):
+        return Payable.objects.create(
             business=business, description='Conta', original_amount=Decimal(amount),
-            due_date=due_date, created_by=self.user,
-        )
-        return PayablePayment.objects.create(
-            payable=payable, amount=Decimal(amount), paid_at=timezone.now(),
-            paid_by=self.user, status=status,
+            due_date=due_date, created_by=self.user, status=status,
         )
 
     def test_twelve_months_plans_and_payments_are_isolated(self):
@@ -45,7 +41,8 @@ class AnnualSummaryTests(TestCase):
         self._plan(self.business, FinancialPlan.INDICATOR_PAID_EXPENSES, date(2024, 2, 29), '30.00')
         self._plan(self.other, FinancialPlan.INDICATOR_REVENUE, date(2024, 2, 29), '999.00')
         self._payment(self.business, date(2024, 2, 29), '20.00')
-        self._payment(self.business, date(2024, 2, 29), '10.00', PayablePayment.STATUS_CANCELLED)
+        self._payment(self.business, date(2024, 2, 29), '10.00', Payable.STATUS_CANCELLED)
+        self._payment(self.business, date(2024, 2, 29), '5.00', Payable.STATUS_PENDING)
         self._payment(self.other, date(2024, 2, 29), '999.00')
 
         with self.assertNumQueries(3):

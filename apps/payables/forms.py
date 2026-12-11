@@ -19,28 +19,28 @@ class PayableForm(forms.ModelForm):
 
 class PayableUpdateForm(forms.ModelForm):
     """
-    Edição de uma conta a pagar já cadastrada. O valor original não é
-    editável aqui: é um lançamento financeiro fixo, assim como em
-    outros registros do sistema (ex.: valor de uma venda).
+    Edição de uma conta a pagar já cadastrada (descrição, fornecedor,
+    valor e data prevista). O valor deve ser maior que zero.
     """
 
     class Meta:
         model = Payable
-        fields = ['description', 'supplier_name', 'due_date']
+        fields = ['description', 'supplier_name', 'original_amount', 'due_date']
+        labels = {'original_amount': 'Valor'}
         widgets = {
             'description': forms.TextInput(attrs={'class': 'form-control'}),
             'supplier_name': forms.TextInput(attrs={'class': 'form-control'}),
+            'original_amount': forms.NumberInput(attrs={'class': 'form-control', 'step': '0.01', 'min': '0.01'}),
             'due_date': forms.DateInput(
                 attrs={'class': 'form-control', 'type': 'date'}, format='%Y-%m-%d'
             ),
         }
 
-
-class PayablePaymentForm(forms.Form):
-    amount = forms.DecimalField(
-        max_digits=12, decimal_places=2,
-        widget=forms.NumberInput(attrs={'class': 'form-control', 'step': '0.01'}),
-    )
+    def clean_original_amount(self):
+        amount = self.cleaned_data['original_amount']
+        if amount is None or amount <= 0:
+            raise forms.ValidationError('O valor deve ser maior que zero.')
+        return amount
 
 
 class PayableCreateForm(forms.Form):

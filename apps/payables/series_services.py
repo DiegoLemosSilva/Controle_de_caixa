@@ -96,23 +96,32 @@ def _generate_installments(series, user, start_date):
             created_by=user,
             series=series,
             installment_number=index,
+            scheduled_date=due_date,
         )
 
 
 def _existing_dates_for_series(series):
-    return set(
-        series.payables.exclude(status=Payable.STATUS_CANCELLED).values_list(
-            'due_date', flat=True
-        )
+    dates = set(
+        series.payables.exclude(status=Payable.STATUS_CANCELLED)
+        .values_list('scheduled_date', flat=True)
     )
+    dates.discard(None)
+    dates.update(
+        series.payables.exclude(status=Payable.STATUS_CANCELLED)
+        .values_list('due_date', flat=True)
+    )
+    dates.update(series.suppressed_occurrences.values_list('scheduled_date', flat=True))
+    return dates
 
 
+@transaction.atomic
 def generate_fixed_occurrences(series, user):
     """
     Garante que existam ocorrências geradas para a série fixa até a
     janela padrão (FIXED_GENERATION_MONTHS_AHEAD meses a partir de
     hoje). Idempotente: nunca cria duplicata para a mesma data.
     """
+    series = PayableSeries.objects.select_for_update().get(pk=series.pk)
     if series.kind != PayableSeries.KIND_FIXED or not series.is_active:
         return []
 
@@ -127,13 +136,15 @@ def generate_fixed_occurrences(series, user):
         day = min(series.day_of_month, _last_day_of_month(year, month))
         due_date = date(year, month, day)
 
-        if due_date >= today and due_date not in existing_dates:
+        if (due_date >= today and due_date not in existing_dates
+                and (series.generation_end is None or due_date < series.generation_end)):
             payable = Payable.objects.create(
                 business=series.business,
                 description=series.description,
                 supplier_name=series.supplier_name,
                 original_amount=series.amount,
                 due_date=due_date,
+                scheduled_date=due_date,
                 created_by=user,
                 series=series,
             )
@@ -145,12 +156,14 @@ def generate_fixed_occurrences(series, user):
     return created
 
 
+@transaction.atomic
 def generate_weekly_occurrences(series, user):
     """
     Garante que existam ocorrências geradas para a série semanal até a
     janela padrão (WEEKLY_GENERATION_WEEKS_AHEAD semanas a partir de
     hoje). Idempotente: nunca cria duplicata para a mesma data.
     """
+    series = PayableSeries.objects.select_for_update().get(pk=series.pk)
     if series.kind != PayableSeries.KIND_WEEKLY or not series.is_active:
         return []
 
@@ -164,13 +177,14 @@ def generate_weekly_occurrences(series, user):
     cursor = today + timedelta(days=days_ahead)
 
     for _ in range(WEEKLY_GENERATION_WEEKS_AHEAD):
-        if cursor not in existing_dates:
+        if cursor not in existing_dates and (series.generation_end is None or cursor < series.generation_end):
             payable = Payable.objects.create(
                 business=series.business,
                 description=series.description,
                 supplier_name=series.supplier_name,
                 original_amount=series.amount,
                 due_date=cursor,
+                scheduled_date=cursor,
                 created_by=user,
                 series=series,
             )
@@ -210,6 +224,7 @@ def update_series_and_future_occurrences(series, description, supplier_name, amo
     Ocorrências já pagas, canceladas ou destacadas manualmente nunca
     são alteradas — preserva o histórico financeiro (AGENTS.md).
     """
+    series = PayableSeries.objects.select_for_update().get(pk=series.pk)
     if series.kind == PayableSeries.KIND_INSTALLMENT:
         raise ValidationError(
             'Séries parceladas não podem ter valor ou descrição alterados em massa.'
@@ -249,6 +264,7 @@ def cancel_future_occurrences(series, user=None):
     geração de novas ocorrências. Ocorrências já pagas são preservadas
     intactas (histórico nunca é apagado).
     """
+    series = PayableSeries.objects.select_for_update().get(pk=series.pk)
     from django.utils import timezone
     today = timezone.localdate()
 

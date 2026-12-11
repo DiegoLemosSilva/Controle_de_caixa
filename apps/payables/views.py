@@ -2,6 +2,7 @@ from decimal import Decimal
 
 from django.contrib import messages
 from django.core.exceptions import ValidationError
+from django.db import transaction
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse, reverse_lazy
 from django.utils import timezone
@@ -10,9 +11,9 @@ from django.views.generic import DetailView, ListView, UpdateView
 
 from apps.businesses.mixins import BusinessRequiredMixin
 
+from .deletion_services import delete_payable
 from .forms import (
     PayableCreateForm,
-    PayablePaymentForm,
     PayableSeriesUpdateForm,
     PayableUpdateForm,
 )
@@ -24,7 +25,7 @@ from .series_services import (
     mark_detached_if_diverges,
     update_series_and_future_occurrences,
 )
-from .services import mark_payable_as_paid, register_payment, reopen_payable
+from .services import mark_payable_as_paid, reopen_payable
 
 MONTH_NAMES_PT = [
     '', 'Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho',
@@ -177,7 +178,12 @@ class PayableUpdateView(BusinessRequiredMixin, UpdateView):
     success_url = reverse_lazy('payables:payable_list')
 
     def get_queryset(self):
-        return Payable.objects.filter(business=self.business)
+        queryset = Payable.objects.filter(business=self.business)
+        return queryset.select_for_update() if self.request.method == 'POST' else queryset
+
+    @transaction.atomic
+    def post(self, request, *args, **kwargs):
+        return super().post(request, *args, **kwargs)
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
@@ -207,31 +213,24 @@ class PayableDetailView(BusinessRequiredMixin, DetailView):
     def get_queryset(self):
         return Payable.objects.filter(business=self.business)
 
-    def get_context_data(self, **kwargs):
-        context = super().get_context_data(**kwargs)
-        context['payment_form'] = PayablePaymentForm()
-        context['payments'] = self.object.payments.order_by('paid_at')
-        return context
 
-    def post(self, request, *args, **kwargs):
-        self.object = self.get_object()
-        form = PayablePaymentForm(request.POST)
+class PayableDeleteView(BusinessRequiredMixin, View):
+    template_name = 'payables/payable_confirm_delete.html'
 
-        if form.is_valid():
-            try:
-                register_payment(
-                    self.object,
-                    request.user,
-                    form.cleaned_data['amount'],
-                    timezone.now(),
-                )
-                messages.success(request, 'Pagamento registrado com sucesso.')
-            except ValidationError as exc:
-                messages.error(request, str(exc.message) if hasattr(exc, 'message') else str(exc))
-        else:
-            messages.error(request, 'Dados de pagamento inválidos.')
+    def get(self, request, pk):
+        payable = get_object_or_404(Payable.objects.select_related('series'), pk=pk, business=self.business)
+        return render(request, self.template_name, {'payable': payable})
 
-        return self.get(request, *args, **kwargs)
+    def post(self, request, pk):
+        payable = get_object_or_404(Payable.objects.select_related('series'), pk=pk, business=self.business)
+        year, month = payable.due_date.year, payable.due_date.month
+        try:
+            count = delete_payable(self.business, payable.pk, request.user, request.POST.get('scope'))
+        except ValidationError as exc:
+            messages.error(request, '; '.join(exc.messages))
+            return redirect('payables:payable_delete', pk=pk)
+        messages.success(request, f'{count} conta(s) excluída(s) definitivamente.')
+        return redirect(f"{reverse('payables:payable_list')}?year={year}&month={month}")
 
 
 class PayableMarkAsPaidView(BusinessRequiredMixin, View):

@@ -16,7 +16,7 @@ class FrontendAssetsTests(SimpleTestCase):
             "revenues/machine_form.html": [],
             "customers/customer_list.html": ["js/customers/customer_list.js"],
             "planning/plan_dashboard.html": ["js/planning/plan_dashboard.js"],
-            "ai_assistant/analysis_list.html": ["css/ai_assistant/analysis.css"],
+            "ai_assistant/analysis_list.html": [],
         }
         for template_name, paths in assets.items():
             with self.subTest(template=template_name):
