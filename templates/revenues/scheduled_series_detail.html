@@ -1,0 +1,98 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}{{ series.description }} - Série de receitas a receber - Controle de Caixa{% endblock %}
+
+{% block content %}
+<div class="d-flex align-items-center gap-2 mb-1">
+    <a href="{% url 'revenues:scheduled_list' %}" class="btn btn-sm btn-outline-secondary">&larr; Voltar</a>
+    <h1 class="h3 mb-0">{{ series.description }}</h1>
+</div>
+<p class="text-muted small mb-4">
+    Série {{ series.get_kind_display|lower }}
+    &middot; R$ {{ series.amount|floatformat:2 }} por ocorrência
+    {% if not series.is_active %} &middot; <span class="badge bg-secondary">Geração pausada</span>{% endif %}
+</p>
+
+<div class="row g-4">
+    <div class="col-12 col-lg-5">
+        {% if series.kind != 'installment' %}
+        <div class="card mb-4">
+            <div class="card-body">
+                <h2 class="h6 fw-bold mb-3">Editar série (previsões futuras)</h2>
+                <p class="text-muted small">
+                    Altera apenas previsões futuras pendentes que não foram editadas
+                    manualmente. Receitas já recebidas não são afetadas.
+                </p>
+                <form method="post" action="{% url 'revenues:scheduled_series_update' series.pk %}">
+                    {% csrf_token %}
+                    <div class="mb-3">
+                        <label class="form-label" for="{{ update_form.description.id_for_label }}">Descrição</label>
+                        {{ update_form.description }}
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label" for="{{ update_form.amount.id_for_label }}">Valor de cada ocorrência</label>
+                        {{ update_form.amount }}
+                    </div>
+                    <button type="submit" class="btn btn-primary btn-sm">Salvar na série</button>
+                </form>
+            </div>
+        </div>
+        {% else %}
+        <div class="alert alert-secondary">
+            Séries parceladas não permitem editar valor/descrição em massa. Você pode editar
+            cada parcela individualmente ou cancelar as restantes.
+        </div>
+        {% endif %}
+
+        <form method="post" action="{% url 'revenues:scheduled_series_cancel' series.pk %}" class="js-confirm"
+              data-confirm="Cancelar todas as previsões futuras pendentes desta série e pausar a geração?">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-outline-danger btn-sm">Cancelar previsões futuras e pausar série</button>
+        </form>
+    </div>
+
+    <div class="col-12 col-lg-7">
+        <h2 class="h6 fw-bold mb-3">Previsões</h2>
+        <div class="table-responsive">
+            <table class="table table-striped align-middle">
+                <thead>
+                    <tr><th>Data</th><th class="text-end">Valor</th><th>Situação</th><th></th></tr>
+                </thead>
+                <tbody>
+                    {% for occurrence in occurrences %}
+                    <tr>
+                        <td>
+                            {{ occurrence.due_date|date:"d/m/Y" }}
+                            {% if occurrence.installment_number %}
+                            <span class="text-muted small">({{ occurrence.installment_number }}/{{ series.total_installments }})</span>
+                            {% endif %}
+                            {% if occurrence.detached_from_series %}<span class="badge bg-warning text-dark ms-1">Alterada</span>{% endif %}
+                        </td>
+                        <td class="text-end">R$ {{ occurrence.expected_amount|floatformat:2 }}</td>
+                        <td>
+                            {% if occurrence.status == 'received' %}<span class="badge bg-success">Recebida</span>
+                            {% elif occurrence.status == 'cancelled' %}<span class="badge bg-secondary">Cancelada</span>
+                            {% elif occurrence.is_overdue %}<span class="badge bg-danger">Atrasada</span>
+                            {% else %}<span class="badge bg-warning text-dark">Prevista</span>{% endif %}
+                        </td>
+                        <td class="text-end">
+                            {% if occurrence.status == 'pending' %}
+                            <a href="{% url 'revenues:scheduled_receive' occurrence.pk %}" class="btn btn-sm btn-success">Recebida</a>
+                            <a href="{% url 'revenues:scheduled_update' occurrence.pk %}" class="btn btn-sm btn-outline-secondary">Editar</a>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr><td colspan="4" class="text-center text-muted">Nenhuma previsão gerada ainda.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script src="{% static 'js/revenues/scheduled_confirm.js' %}" defer></script>
+{% endblock %}

@@ -6,9 +6,12 @@
 {% block content %}
 <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
     <h1 class="h3 mb-0">Receitas</h1>
-    {% if not is_operator %}
-    <a href="{% url 'revenues:machine_list' %}" class="btn btn-outline-secondary btn-sm">Maquininhas</a>
-    {% endif %}
+    <div class="d-flex gap-2">
+        <a href="{% url 'revenues:scheduled_list' %}" class="btn btn-outline-primary btn-sm">A receber</a>
+        {% if not is_operator %}
+        <a href="{% url 'revenues:machine_list' %}" class="btn btn-outline-secondary btn-sm">Maquininhas</a>
+        {% endif %}
+    </div>
 </div>
 
 <div class="d-flex justify-content-between align-items-center mb-3">

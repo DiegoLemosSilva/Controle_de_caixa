@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+
+{% block title %}Editar receita a receber - Controle de Caixa{% endblock %}
+
+{% block content %}
+<h1 class="h3 mb-4">Editar receita a receber</h1>
+<div class="row">
+    <div class="col-12 col-md-7">
+        {% if scheduled.series %}
+        <div class="alert alert-info">
+            Esta receita faz parte de uma série {{ scheduled.series.get_kind_display|lower }}.
+            <a href="{% url 'revenues:scheduled_series_detail' scheduled.series.pk %}">Ver série completa</a>.
+            Alterações aqui afetam apenas esta previsão.
+        </div>
+        {% endif %}
+
+        <form method="post" novalidate>
+            {% csrf_token %}
+            <div class="mb-3">
+                <label class="form-label" for="{{ form.description.id_for_label }}">Descrição</label>
+                {{ form.description }}
+                {% if form.description.errors %}<div class="text-danger small">{{ form.description.errors|join:" " }}</div>{% endif %}
+            </div>
+            <div class="mb-3">
+                <label class="form-label" for="{{ form.amount.id_for_label }}">Valor</label>
+                {{ form.amount }}
+                {% if form.amount.errors %}<div class="text-danger small">{{ form.amount.errors|join:" " }}</div>{% endif %}
+            </div>
+            <div class="mb-3">
+                <label class="form-label" for="{{ form.due_date.id_for_label }}">Data prevista para receber</label>
+                {{ form.due_date }}
+                {% if form.due_date.errors %}<div class="text-danger small">{{ form.due_date.errors|join:" " }}</div>{% endif %}
+            </div>
+            <button type="submit" class="btn btn-primary">Salvar</button>
+            <a href="{% url 'revenues:scheduled_list' %}" class="btn btn-link">Cancelar</a>
+        </form>
+    </div>
+</div>
+{% endblock %}

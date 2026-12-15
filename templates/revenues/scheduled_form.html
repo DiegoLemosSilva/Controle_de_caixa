@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Nova receita a receber - Controle de Caixa{% endblock %}
+
+{% block extra_head %}
+<link rel="stylesheet" href="{% static 'css/payables/payable_form.css' %}">
+{% endblock %}
+
+{% block content %}
+<h1 class="h3 mb-4">Nova receita a receber</h1>
+<div class="row">
+    <div class="col-12 col-md-7">
+        <form method="post" novalidate id="scheduled-create-form">
+            {% csrf_token %}
+            {{ form.mode }}
+
+            <div class="mb-3">
+                <label class="form-label d-block">Tipo de receita</label>
+                <div class="payable-mode-selector" role="group" aria-label="Tipo de receita">
+                    <button type="button" class="payable-mode-btn" data-mode-option="single">Única</button>
+                    <button type="button" class="payable-mode-btn" data-mode-option="fixed">Fixa mensal</button>
+                    <button type="button" class="payable-mode-btn" data-mode-option="weekly">Semanal</button>
+                    <button type="button" class="payable-mode-btn" data-mode-option="installment">Parcelada</button>
+                </div>
+                <p class="form-text">
+                    Fixa/Semanal: o sistema gera automaticamente as próximas datas.
+                    Parcelada: o valor informado se repete em cada parcela, todas criadas de uma vez.
+                    Nada disso entra nos totais de receita até você marcar como &ldquo;Recebida&rdquo;.
+                </p>
+            </div>
+
+            <div class="mb-3">
+                <label class="form-label" for="{{ form.description.id_for_label }}">Descrição</label>
+                {{ form.description }}
+                {% if form.description.errors %}<div class="text-danger small">{{ form.description.errors|join:" " }}</div>{% endif %}
+            </div>
+            <div class="mb-3">
+                <label class="form-label" id="amount-label" for="{{ form.amount.id_for_label }}">Valor</label>
+                {{ form.amount }}
+                {% if form.amount.errors %}<div class="text-danger small">{{ form.amount.errors|join:" " }}</div>{% endif %}
+            </div>
+            <div class="mb-3">
+                <label class="form-label" id="due-date-label" for="{{ form.due_date.id_for_label }}">Data prevista para receber</label>
+                {{ form.due_date }}
+                {% if form.due_date.errors %}<div class="text-danger small">{{ form.due_date.errors|join:" " }}</div>{% endif %}
+            </div>
+
+            <div id="fields-fixed" hidden class="mb-3">
+                <label class="form-label" for="{{ form.day_of_month.id_for_label }}">Repetir todo dia do mês</label>
+                {{ form.day_of_month }}
+                {% if form.day_of_month.errors %}<div class="text-danger small">{{ form.day_of_month.errors|join:" " }}</div>{% endif %}
+            </div>
+
+            <div id="fields-weekly" hidden class="mb-3">
+                <label class="form-label" for="{{ form.weekday.id_for_label }}">Repetir toda(o)</label>
+                {{ form.weekday }}
+                {% if form.weekday.errors %}<div class="text-danger small">{{ form.weekday.errors|join:" " }}</div>{% endif %}
+            </div>
+
+            <div id="fields-installment" hidden class="mb-3">
+                <label class="form-label" for="{{ form.total_installments.id_for_label }}">Número de parcelas</label>
+                {{ form.total_installments }}
+                {% if form.total_installments.errors %}<div class="text-danger small">{{ form.total_installments.errors|join:" " }}</div>{% endif %}
+            </div>
+
+            <button type="submit" class="btn btn-primary">Salvar</button>
+            <a href="{% url 'revenues:scheduled_list' %}" class="btn btn-link">Cancelar</a>
+        </form>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script src="{% static 'js/revenues/scheduled_form.js' %}" defer></script>
+{% endblock %}

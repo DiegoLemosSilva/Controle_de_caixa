@@ -17,6 +17,7 @@ from django.db import models
 from apps.businesses.models import Business
 from apps.core.constants import MONEY_DECIMAL_PLACES, MONEY_MAX_DIGITS
 from apps.core.models import TimestampedModel
+from apps.payables.models import WEEKDAY_CHOICES
 
 RATE_MAX_DIGITS = 5
 RATE_DECIMAL_PLACES = 2
@@ -194,3 +195,169 @@ class Revenue(TimestampedModel):
     @property
     def is_card(self):
         return self.method in self.CARD_METHODS
+
+
+class RevenueSeries(TimestampedModel):
+    """
+    "Molde" de uma receita recorrente (fixa mensal, semanal ou parcelada).
+
+    A série nunca é dinheiro que entrou: ela só gera previsões
+    (ScheduledRevenue). Uma previsão só vira Revenue real quando o
+    usuário confirma o recebimento.
+    """
+
+    KIND_FIXED = 'fixed'
+    KIND_WEEKLY = 'weekly'
+    KIND_INSTALLMENT = 'installment'
+    KIND_CHOICES = [
+        (KIND_FIXED, 'Fixa mensal'),
+        (KIND_WEEKLY, 'Semanal'),
+        (KIND_INSTALLMENT, 'Parcelada'),
+    ]
+
+    business = models.ForeignKey(
+        Business,
+        verbose_name='Empresa',
+        on_delete=models.CASCADE,
+        related_name='revenue_series',
+    )
+    kind = models.CharField('Tipo', max_length=20, choices=KIND_CHOICES)
+    description = models.CharField('Descrição', max_length=255)
+    amount = models.DecimalField(
+        'Valor de cada ocorrência',
+        max_digits=MONEY_MAX_DIGITS,
+        decimal_places=MONEY_DECIMAL_PLACES,
+    )
+    day_of_month = models.PositiveSmallIntegerField('Dia do mês', null=True, blank=True)
+    weekday = models.PositiveSmallIntegerField(
+        'Dia da semana', choices=WEEKDAY_CHOICES, null=True, blank=True
+    )
+    total_installments = models.PositiveSmallIntegerField(
+        'Total de parcelas', null=True, blank=True
+    )
+    is_active = models.BooleanField('Gerando novas previsões', default=True)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        verbose_name='Criada por',
+        on_delete=models.PROTECT,
+        related_name='revenue_series_created',
+    )
+
+    class Meta:
+        verbose_name = 'Série de receitas a receber'
+        verbose_name_plural = 'Séries de receitas a receber'
+        ordering = ['description']
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(amount__gt=0),
+                name='revenue_series_amount_positive',
+            ),
+        ]
+
+    def __str__(self):
+        return f'{self.description} ({self.get_kind_display()})'
+
+    def clean(self):
+        if self.amount is not None and self.amount <= 0:
+            raise ValidationError('O valor de cada ocorrência deve ser maior que zero.')
+        if self.kind == self.KIND_FIXED and not self.day_of_month:
+            raise ValidationError('Informe o dia do mês para uma receita fixa.')
+        if self.kind == self.KIND_WEEKLY and self.weekday is None:
+            raise ValidationError('Informe o dia da semana para uma receita semanal.')
+        if self.kind == self.KIND_INSTALLMENT and not self.total_installments:
+            raise ValidationError('Informe o número de parcelas para uma receita parcelada.')
+
+
+class ScheduledRevenue(TimestampedModel):
+    """
+    Receita prevista (a receber). NÃO entra em nenhum total de receita.
+
+    Ao confirmar o recebimento, é criada uma Revenue real (com a forma
+    de recebimento e a taxa da época) e esta previsão passa a "recebida".
+    """
+
+    STATUS_PENDING = 'pending'
+    STATUS_RECEIVED = 'received'
+    STATUS_CANCELLED = 'cancelled'
+    STATUS_CHOICES = [
+        (STATUS_PENDING, 'Prevista'),
+        (STATUS_RECEIVED, 'Recebida'),
+        (STATUS_CANCELLED, 'Cancelada'),
+    ]
+
+    business = models.ForeignKey(
+        Business,
+        verbose_name='Empresa',
+        on_delete=models.CASCADE,
+        related_name='scheduled_revenues',
+    )
+    series = models.ForeignKey(
+        RevenueSeries,
+        verbose_name='Série',
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name='occurrences',
+    )
+    description = models.CharField('Descrição', max_length=255)
+    expected_amount = models.DecimalField(
+        'Valor previsto',
+        max_digits=MONEY_MAX_DIGITS,
+        decimal_places=MONEY_DECIMAL_PLACES,
+    )
+    due_date = models.DateField('Data prevista para receber')
+    status = models.CharField(
+        'Situação', max_length=20, choices=STATUS_CHOICES, default=STATUS_PENDING
+    )
+    installment_number = models.PositiveSmallIntegerField(
+        'Número da parcela', null=True, blank=True
+    )
+    scheduled_date = models.DateField('Data original da recorrência', null=True, blank=True)
+    detached_from_series = models.BooleanField('Alterada manualmente', default=False)
+    revenue = models.OneToOneField(
+        Revenue,
+        verbose_name='Receita lançada',
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name='scheduled_origin',
+    )
+    received_at = models.DateTimeField('Recebida em', null=True, blank=True)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        verbose_name='Registrada por',
+        on_delete=models.PROTECT,
+        related_name='scheduled_revenues_created',
+    )
+
+    class Meta:
+        verbose_name = 'Receita a receber'
+        verbose_name_plural = 'Receitas a receber'
+        ordering = ['due_date']
+        indexes = [
+            models.Index(fields=['business', 'status']),
+            models.Index(fields=['business', 'due_date']),
+        ]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(expected_amount__gt=0),
+                name='scheduled_revenue_amount_positive',
+            ),
+        ]
+
+    def __str__(self):
+        return f'{self.description} - R$ {self.expected_amount}'
+
+    def clean(self):
+        if self.expected_amount is not None and self.expected_amount <= 0:
+            raise ValidationError('O valor previsto deve ser maior que zero.')
+
+    @property
+    def is_pending(self):
+        return self.status == self.STATUS_PENDING
+
+    @property
+    def is_overdue(self):
+        from django.utils import timezone
+
+        return self.is_pending and self.due_date < timezone.localdate()

@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Confirmar recebimento - Controle de Caixa{% endblock %}
+
+{% block content %}
+<h1 class="h3 mb-3">Confirmar recebimento</h1>
+<div class="row">
+    <div class="col-12 col-md-7">
+        <div class="card mb-3">
+            <div class="card-body">
+                <div class="fw-bold">{{ scheduled.description }}</div>
+                <div class="text-muted small">
+                    Previsto para {{ scheduled.due_date|date:"d/m/Y" }}
+                    &middot; R$ {{ scheduled.expected_amount|floatformat:2 }}
+                </div>
+            </div>
+        </div>
+
+        <form method="post" id="revenue-form" novalidate>
+            {% csrf_token %}
+            {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors|join:" " }}</div>{% endif %}
+            <div class="mb-3">
+                <label class="form-label" for="{{ form.date.id_for_label }}">{{ form.date.label }}</label>
+                {{ form.date }}
+                {% if form.date.errors %}<div class="text-danger small">{{ form.date.errors|join:" " }}</div>{% endif %}
+            </div>
+            <div class="mb-3">
+                <label class="form-label" for="{{ form.method.id_for_label }}">{{ form.method.label }}</label>
+                {{ form.method }}
+                {% if form.method.errors %}<div class="text-danger small">{{ form.method.errors|join:" " }}</div>{% endif %}
+            </div>
+            <div class="mb-3" id="machine-group">
+                <label class="form-label" for="{{ form.machine.id_for_label }}">{{ form.machine.label }}</label>
+                {{ form.machine }}
+                {% if not has_machines %}
+                <div class="form-text">Cadastre uma maquininha para receber no cartão.</div>
+                {% endif %}
+                {% if form.machine.errors %}<div class="text-danger small">{{ form.machine.errors|join:" " }}</div>{% endif %}
+            </div>
+            <div class="mb-3">
+                <label class="form-label" for="{{ form.gross_amount.id_for_label }}">{{ form.gross_amount.label }}</label>
+                {{ form.gross_amount }}
+                {% if form.gross_amount.errors %}<div class="text-danger small">{{ form.gross_amount.errors|join:" " }}</div>{% endif %}
+            </div>
+            <p class="text-muted" id="revenue-preview" aria-live="polite"></p>
+            <button type="submit" class="btn btn-success">Confirmar recebimento</button>
+            <a href="{% url 'revenues:scheduled_list' %}" class="btn btn-link">Voltar</a>
+        </form>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+{{ machines_rates|json_script:"machines-rates" }}
+<script src="{% static 'js/revenues/revenue_form.js' %}" defer></script>
+{% endblock %}
