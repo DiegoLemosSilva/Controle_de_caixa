@@ -1,3 +1,5 @@
+import calendar
+from datetime import date
 from decimal import Decimal
 
 from django.contrib import messages
@@ -10,6 +12,7 @@ from django.views import View
 from django.views.generic import DetailView, ListView, UpdateView
 
 from apps.businesses.mixins import BusinessRequiredMixin
+from apps.revenues.services import totals as revenue_totals
 
 from .deletion_services import delete_payable
 from .forms import (
@@ -90,6 +93,12 @@ class PayableListView(BusinessRequiredMixin, ListView):
         else:
             percent_paid = Decimal('0')
 
+        # Receitas do mês (apenas ativas) vindas do módulo Receitas.
+        month_start = date(year, month, 1)
+        month_end = date(year, month, calendar.monthrange(year, month)[1])
+        revenue = revenue_totals(self.business, month_start, month_end)
+        balance = revenue['net'] - month_total
+
         overdue_payables = Payable.objects.filter(
             business=self.business,
             due_date__lt=timezone.localdate(),
@@ -108,6 +117,11 @@ class PayableListView(BusinessRequiredMixin, ListView):
             'paid_total': paid_total,
             'pending_total': pending_total,
             'percent_paid': percent_paid,
+            'expenses_total': month_total,
+            'revenue_gross': revenue['gross'],
+            'revenue_fee': revenue['fee'],
+            'revenue_net': revenue['net'],
+            'month_balance': balance,
             'overdue_payables': overdue_payables,
         })
         return context

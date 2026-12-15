@@ -1,3 +1,4 @@
+from datetime import timedelta
 from decimal import Decimal
 
 from django.contrib.auth import get_user_model
@@ -8,7 +9,8 @@ from django.utils import timezone
 
 from apps.businesses.models import Business, BusinessOwner
 
-from apps.revenues.services import paid_expenses_total
+from apps.revenues.models import CardMachine, Revenue
+from apps.revenues.services import cancel_revenue, create_revenue, paid_expenses_total
 
 from .models import Payable, PayableSeries
 from .services import mark_payable_as_paid, reopen_payable
@@ -138,3 +140,99 @@ class PayableEditAmountTests(TestCase):
         self.assertEqual(response.status_code, 404)
         self.payable.refresh_from_db()
         self.assertEqual(self.payable.original_amount, Decimal('200.00'))
+
+
+class PayableMonthSummaryTests(TestCase):
+    """Card único "Resumo do mês": receita líquida, gastos e saldo."""
+
+    def setUp(self):
+        self.business = Business.objects.create(name='Empresa Teste')
+        self.user = User.objects.create_user(username='dono', password='senha12345')
+        BusinessOwner.objects.create(user=self.user, business=self.business)
+        self.client.force_login(self.user)
+        self.today = timezone.localdate()
+        self.url = reverse('payables:payable_list')
+
+    def _payable(self, amount, business=None, user=None):
+        return Payable.objects.create(
+            business=business or self.business, description='Conta',
+            original_amount=Decimal(amount), due_date=self.today,
+            created_by=user or self.user,
+        )
+
+    def _revenue(self, amount):
+        return create_revenue(
+            self.business, self.user, self.today, Revenue.METHOD_PIX, Decimal(amount),
+        )
+
+    def _get(self, **params):
+        response = self.client.get(self.url, params)
+        self.assertEqual(response.status_code, 200)
+        return response
+
+    def test_summary_without_data_is_zeroed(self):
+        context = self._get().context
+        self.assertEqual(context['revenue_net'], Decimal('0.00'))
+        self.assertEqual(context['expenses_total'], Decimal('0.00'))
+        self.assertEqual(context['month_balance'], Decimal('0.00'))
+
+    def test_positive_balance_is_net_revenue_minus_expenses(self):
+        self._revenue('1000.00')
+        mark_payable_as_paid(self._payable('100.00'), self.user)
+        self._payable('50.00')
+        response = self._get()
+        context = response.context
+        self.assertEqual(context['revenue_net'], Decimal('1000.00'))
+        self.assertEqual(context['paid_total'], Decimal('100.00'))
+        self.assertEqual(context['pending_total'], Decimal('50.00'))
+        self.assertEqual(context['expenses_total'], Decimal('150.00'))
+        self.assertEqual(context['month_balance'], Decimal('850.00'))
+        self.assertContains(response, 'payable-summary--positive')
+
+    def test_negative_balance_is_flagged(self):
+        self._revenue('100.00')
+        self._payable('300.00')
+        response = self._get()
+        self.assertEqual(response.context['month_balance'], Decimal('-200.00'))
+        self.assertContains(response, 'payable-summary--negative')
+
+    def test_cancelled_revenue_and_cancelled_payable_are_ignored(self):
+        self._revenue('500.00')
+        cancel_revenue(self._revenue('700.00'), self.user)
+        cancelled_payable = self._payable('400.00')
+        Payable.objects.filter(pk=cancelled_payable.pk).update(status=Payable.STATUS_CANCELLED)
+        context = self._get().context
+        self.assertEqual(context['revenue_net'], Decimal('500.00'))
+        self.assertEqual(context['expenses_total'], Decimal('0.00'))
+        self.assertEqual(context['month_balance'], Decimal('500.00'))
+
+    def test_revenue_uses_net_amount_after_fees(self):
+        machine = CardMachine.objects.create(
+            business=self.business, name='Maq',
+            debit_rate=Decimal('2.00'), credit_rate=Decimal('4.00'),
+        )
+        create_revenue(
+            self.business, self.user, self.today, Revenue.METHOD_CREDIT,
+            Decimal('100.00'), machine=machine,
+        )
+        context = self._get().context
+        self.assertEqual(context['revenue_gross'], Decimal('100.00'))
+        self.assertEqual(context['revenue_fee'], Decimal('4.00'))
+        self.assertEqual(context['revenue_net'], Decimal('96.00'))
+
+    def test_summary_does_not_leak_other_business_data(self):
+        other = Business.objects.create(name='Outra')
+        other_user = User.objects.create_user(username='outro2', password='senha12345')
+        BusinessOwner.objects.create(user=other_user, business=other)
+        create_revenue(other, other_user, self.today, Revenue.METHOD_PIX, Decimal('999.00'))
+        self._payable('888.00', business=other, user=other_user)
+        context = self._get().context
+        self.assertEqual(context['revenue_net'], Decimal('0.00'))
+        self.assertEqual(context['expenses_total'], Decimal('0.00'))
+        self.assertEqual(context['month_balance'], Decimal('0.00'))
+
+    def test_summary_respects_selected_month(self):
+        self._revenue('300.00')
+        previous = self.today.replace(day=1) - timedelta(days=1)
+        context = self._get(year=previous.year, month=previous.month).context
+        self.assertEqual(context['revenue_net'], Decimal('0.00'))

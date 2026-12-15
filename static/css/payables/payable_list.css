@@ -1,95 +1,220 @@
-/* Tela de Contas a pagar — cartões de indicador, alerta de vencidas e tabela. */
+/* Tela de Contas a pagar — resumo do mês, alerta de vencidas e tabela. */
 
-/* --- Cartões de indicador ------------------------------------------- */
-.payable-indicators {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-    gap: .75rem;
+/* --- Card único: resumo do mês --------------------------------------- */
+.payable-summary {
+    --summary-accent: #198754;
+    --summary-accent-soft: #19875418;
+    position: relative;
+    margin-bottom: 1.5rem;
+    padding: 1.4rem 1.5rem 1.25rem;
+    border-radius: 1.1rem;
+    border: 1px solid #e3e9f2;
+    background:
+        radial-gradient(120% 140% at 0% 0%, var(--summary-accent-soft) 0%, transparent 55%),
+        linear-gradient(180deg, #ffffff 0%, #f8fafd 100%);
+    box-shadow: 0 1px 2px rgba(23, 36, 59, .04), 0 10px 30px -12px rgba(23, 36, 59, .18);
+    overflow: hidden;
+}
+.payable-summary::before {
+    content: "";
+    position: absolute;
+    inset: 0 0 auto 0;
+    height: 4px;
+    background: linear-gradient(90deg, var(--summary-accent), transparent 85%);
+}
+.payable-summary--negative {
+    --summary-accent: #d92d20;
+    --summary-accent-soft: #d92d2018;
+}
+
+.payable-summary-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 1rem;
+}
+.payable-summary-title {
+    font-size: .74rem;
+    font-weight: 700;
+    letter-spacing: .12em;
+    text-transform: uppercase;
+    color: #71809a;
+}
+.payable-summary-period {
+    font-size: .78rem;
+    font-weight: 600;
+    padding: .2rem .65rem;
+    border-radius: 2rem;
+    background: #eef2f8;
+    color: #46566f;
+}
+
+.payable-summary-balance {
     margin-bottom: 1.25rem;
 }
-
-.payable-stat-card {
+.payable-summary-balance-label {
+    font-size: .85rem;
+    font-weight: 600;
+    color: #46566f;
+}
+.payable-summary-balance-label small {
+    font-weight: 400;
+    color: #96a2b8;
+}
+.payable-summary-balance-row {
     display: flex;
-    align-items: flex-start;
+    flex-wrap: wrap;
+    align-items: center;
     gap: .75rem;
-    padding: 1rem 1.1rem;
-    border-radius: .75rem;
-    border: 1px solid #e5eaf2;
-    background: #fff;
+    margin-top: .15rem;
+}
+.payable-summary-balance-value {
+    font-size: clamp(1.9rem, 5vw, 2.6rem);
+    font-weight: 800;
+    line-height: 1.1;
+    letter-spacing: -.02em;
+    color: var(--summary-accent);
+    font-variant-numeric: tabular-nums;
+}
+.payable-summary-trend {
+    display: inline-flex;
+    align-items: center;
+    gap: .25rem;
+    padding: .25rem .65rem;
+    border-radius: 2rem;
+    font-size: .76rem;
+    font-weight: 700;
+    color: var(--summary-accent);
+    background: var(--summary-accent-soft);
 }
 
-.payable-stat-card .payable-stat-icon {
+.payable-summary-columns {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    padding: 1.1rem 0;
+    border-top: 1px solid #e5eaf2;
+    border-bottom: 1px solid #e5eaf2;
+}
+.payable-summary-col {
+    display: flex;
+    align-items: flex-start;
+    gap: .8rem;
+    min-width: 0;
+}
+.payable-summary-col + .payable-summary-col {
+    padding-left: 1.5rem;
+    border-left: 1px solid #e5eaf2;
+}
+.payable-summary-chip {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 2.5rem;
-    height: 2.5rem;
-    border-radius: .65rem;
+    width: 2.6rem;
+    height: 2.6rem;
+    border-radius: .8rem;
     flex-shrink: 0;
 }
-
-.payable-stat-card .payable-stat-label {
-    font-size: .78rem;
-    text-transform: uppercase;
-    letter-spacing: .03em;
-    color: #71809a;
-    margin-bottom: .2rem;
-}
-
-.payable-stat-card .payable-stat-value {
-    font-size: 1.4rem;
-    font-weight: 700;
-    color: #1b2434;
-    font-variant-numeric: tabular-nums;
-}
-
-.payable-stat-card--paid {
-    background: #f0faf4;
-    border-color: #cdeedb;
-}
-.payable-stat-card--paid .payable-stat-icon {
+.payable-summary-chip--revenue {
     background: #19875420;
     color: #198754;
 }
+.payable-summary-chip--expense {
+    background: #f7901e24;
+    color: #c4660a;
+}
+.payable-summary-col-body {
+    min-width: 0;
+}
+.payable-summary-label {
+    font-size: .74rem;
+    font-weight: 600;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+    color: #71809a;
+}
+.payable-summary-value {
+    font-size: 1.45rem;
+    font-weight: 700;
+    color: #1b2434;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+.payable-summary-sub {
+    margin-top: .1rem;
+    font-size: .78rem;
+    color: #71809a;
+    font-variant-numeric: tabular-nums;
+}
+.payable-summary-sep {
+    margin: 0 .3rem;
+    color: #b6c0d0;
+}
+.payable-summary-dot {
+    display: inline-block;
+    width: .5rem;
+    height: .5rem;
+    margin-right: .3rem;
+    border-radius: 50%;
+}
+.payable-summary-dot--paid {
+    background: #198754;
+}
+.payable-summary-dot--pending {
+    background: #f0a500;
+}
 
-.payable-stat-card--pending {
-    background: #fff9ec;
-    border-color: #f6e4b4;
+.payable-summary-progress {
+    margin-top: 1.1rem;
 }
-.payable-stat-card--pending .payable-stat-icon {
-    background: #ffc10730;
-    color: #a9780a;
-}
-
-.payable-stat-card--progress {
-    flex-direction: column;
-    gap: .5rem;
-}
-.payable-stat-card--progress .payable-stat-progress-head {
+.payable-summary-progress-head {
     display: flex;
     justify-content: space-between;
     align-items: baseline;
-    width: 100%;
+    margin-bottom: .4rem;
+    font-size: .82rem;
+    color: #46566f;
 }
+.payable-summary-progress-head strong {
+    font-size: .95rem;
+    color: #1b2434;
+}
+
 .payable-progress-track {
+    display: block;
     width: 100%;
-    height: .5rem;
+    height: .6rem;
     border: 0;
     border-radius: 1rem;
     overflow: hidden;
     accent-color: #198754;
 }
 .payable-progress-track::-webkit-progress-bar {
-    background: #eef1f6;
+    background: #e6ebf3;
     border-radius: 1rem;
 }
 .payable-progress-track::-webkit-progress-value {
-    background: #198754;
+    background: linear-gradient(90deg, #34c27a, #198754);
     border-radius: 1rem;
 }
 .payable-progress-track::-moz-progress-bar {
-    background: #198754;
+    background: linear-gradient(90deg, #34c27a, #198754);
     border-radius: 1rem;
+}
+
+@media (max-width: 575.98px) {
+    .payable-summary {
+        padding: 1.15rem 1.05rem 1.05rem;
+    }
+    .payable-summary-columns {
+        grid-template-columns: 1fr;
+        gap: 1rem;
+    }
+    .payable-summary-col + .payable-summary-col {
+        padding-left: 0;
+        padding-top: 1rem;
+        border-left: none;
+        border-top: 1px solid #e5eaf2;
+    }
 }
 
 /* --- Alerta de contas vencidas --------------------------------------- */
