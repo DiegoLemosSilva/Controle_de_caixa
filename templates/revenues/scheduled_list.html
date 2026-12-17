@@ -9,14 +9,14 @@
     <div class="d-flex gap-2">
         <a href="{% url 'revenues:dashboard' %}" class="btn btn-outline-secondary btn-sm">&larr; Receitas</a>
         {% if not is_operator %}
-        <a href="{% url 'revenues:scheduled_create' %}" class="btn btn-primary btn-sm">Nova receita a receber</a>
+        <a href="{% url 'revenues:dashboard' %}" class="btn btn-primary btn-sm">Lançar receita</a>
         {% endif %}
     </div>
 </div>
 
 <p class="text-muted small">
     Estes valores são apenas previsões e <strong>não entram nos totais de receita</strong>.
-    Só passam a contar quando você clica em &ldquo;Recebida&rdquo; e escolhe a forma de recebimento.
+    Informe a forma de pagamento quando necessário e confirme as receitas na tela do dia em Receitas.
 </p>
 
 <div class="d-flex justify-content-between align-items-center mb-3">
@@ -48,7 +48,7 @@
         <li>
             {{ item.description }} &mdash; previsto para {{ item.due_date|date:"d/m/Y" }}
             (R$ {{ item.expected_amount|floatformat:2 }})
-            <a href="{% url 'revenues:scheduled_receive' item.pk %}">Marcar como recebida</a>
+            <a href="{% url 'revenues:dashboard' %}?year={{ item.due_date.year }}&month={{ item.due_date.month }}">Ver o dia em Receitas</a>
         </li>
         {% endfor %}
     </ul>
@@ -92,20 +92,19 @@
                 <td class="text-end">
                     <div class="d-inline-flex gap-1 flex-wrap justify-content-end">
                         {% if item.status == 'pending' %}
-                        <a href="{% url 'revenues:scheduled_receive' item.pk %}" class="btn btn-sm btn-success">Recebida</a>
+                        <a href="{% url 'revenues:dashboard' %}?year={{ item.due_date.year }}&month={{ item.due_date.month }}" class="btn btn-sm btn-outline-primary">Ver dia</a>
                             {% if not is_operator %}
                             <a href="{% url 'revenues:scheduled_update' item.pk %}" class="btn btn-sm btn-outline-secondary">Editar</a>
                             <form method="post" action="{% url 'revenues:scheduled_cancel' item.pk %}" class="js-confirm" data-confirm="Cancelar esta receita a receber?">
                                 {% csrf_token %}
                                 <button type="submit" class="btn btn-sm btn-outline-danger">Cancelar</button>
                             </form>
-                                {% if not item.series_id %}
-                                <form method="post" action="{% url 'revenues:scheduled_delete' item.pk %}" class="js-confirm" data-confirm="Excluir definitivamente esta receita a receber?">
-                                    {% csrf_token %}
-                                    <button type="submit" class="btn btn-sm btn-danger">Excluir</button>
-                                </form>
-                                {% endif %}
                             {% endif %}
+                        {% elif item.status == 'cancelled' and not is_operator %}
+                        <form method="post" action="{% url 'revenues:scheduled_delete' item.pk %}" class="js-confirm" data-confirm="Excluir esta receita cancelada da lista? O histórico será preservado.">
+                            {% csrf_token %}
+                            <button type="submit" class="btn btn-sm btn-danger">Excluir</button>
+                        </form>
                         {% elif item.status == 'received' and not is_operator %}
                         <form method="post" action="{% url 'revenues:scheduled_undo' item.pk %}" class="js-confirm" data-confirm="Desfazer o recebimento? A receita lançada será cancelada.">
                             {% csrf_token %}

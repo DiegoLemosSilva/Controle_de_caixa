@@ -48,10 +48,10 @@ def _build_weeks(days):
     return result
 
 
-class AnalysisListView(BusinessRequiredMixin, TemplateView):
+class ProjectionView(BusinessRequiredMixin, TemplateView):
     """Exibe a projeção mensal da empresa autenticada."""
 
-    template_name = 'ai_assistant/analysis_list.html'
+    template_name = 'projection/projection.html'
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)

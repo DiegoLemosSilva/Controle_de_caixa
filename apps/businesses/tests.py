@@ -127,9 +127,9 @@ class OperatorGroupRestrictionTests(TestCase):
         response = self.client.get(reverse('planning:plan_dashboard'))
         self.assertEqual(response.status_code, 403)
 
-    def test_operator_is_denied_ai_assistant(self):
+    def test_operator_is_denied_projection(self):
         self.client.login(username='operador', password='senha12345')
-        response = self.client.get(reverse('ai_assistant:analysis_list'))
+        response = self.client.get(reverse('projection:projection'))
         self.assertEqual(response.status_code, 403)
 
     def test_non_operator_has_full_access(self):

@@ -16,7 +16,6 @@ A prioridade é entregar um MVP funcional, seguro e de fácil manutenção, sem 
 - **Interatividade:** JavaScript puro, sem frameworks.
 - **Banco de dados:** PostgreSQL.
 - **Aplicativo instalável:** PWA com Web App Manifest e Service Worker.
-- **Inteligência artificial:** API do Google Gemini.
 - **Autenticação:** sistema nativo de autenticação do Django.
 - **Testes:** testes automatizados do Django.
 
@@ -70,7 +69,7 @@ Estrutura de referência:
         payables/
         revenues/
         planning/
-        ai_assistant/
+        projection/
 
     templates/
         base.html
@@ -128,10 +127,12 @@ por decisão do usuário, o sistema deixou de ter vendas, comandas, cadastro de
 produtos e o módulo Caixa (abertura, conferência e fechamento). No lugar,
 existe o módulo **Receitas** (`apps/revenues`).
 
-**Receita** é o único registro de dinheiro que efetivamente entrou no negócio.
-Cada lançamento tem data, forma de recebimento (dinheiro, Pix, cartão de
-débito ou cartão de crédito), valor bruto, taxa aplicada (%), valor da taxa
-e valor líquido (bruto menos taxa).
+**Receita** pode ser registrada como recebida ou a receber. Somente receitas
+recebidas e não canceladas representam dinheiro que entrou. Cada lançamento
+tem data, forma de recebimento (dinheiro, Pix, cartão de débito ou crédito),
+valor bruto, taxa aplicada (%), valor da taxa e valor líquido (bruto menos taxa).
+Os totais utilizam a data informada no lançamento, inclusive quando a confirmação
+ocorre posteriormente.
 
 **Maquininha** (`CardMachine`) é cadastrada uma vez, por empresa, com taxa
 percentual de débito e de crédito distintas. Não há taxa para crédito
@@ -148,7 +149,10 @@ Regras obrigatórias:
 - Correções são feitas por **cancelamento** (preserva histórico, não pode
   ser repetido). Receitas canceladas não entram em nenhum total.
 - Qualquer data pode ser lançada (não há fechamento de dia).
-- Apenas o que for lançado em Receitas conta como dinheiro que entrou.
+- Apenas receitas marcadas como recebidas contam como dinheiro que entrou.
+- A confirmação reúne as receitas pendentes da data selecionada, sem solicitar
+  novamente a forma de pagamento. Previsões antigas sem essa informação devem
+  ser completadas antes da confirmação conjunta.
 - O grupo "Operador" pode lançar receitas, mas não cancelá-las nem gerenciar
   maquininhas.
 
@@ -214,7 +218,7 @@ Apresentar indicadores de:
 
 Definir claramente cada indicador:
 
-- **Receita bruta:** valor pago pelos clientes, lançado em Receitas.
+- **Receita bruta:** valor recebido dos clientes, lançado em Receitas.
 - **Taxas:** desconto das maquininhas, gravado em cada receita.
 - **Receita líquida:** bruto menos taxas; é o valor usado no Planejamento e nas análises.
 - **Despesas pagas:** pagamentos de despesas efetivamente realizados no período.
@@ -247,7 +251,7 @@ Permitir:
 - Exibir diferença absoluta e percentual quando o cálculo for válido.
 - Marcar dias futuros como pendentes, evitando apresentar zero como resultado definitivo. Dias até hoje sem receita lançada valem zero.
 
-O realizado de receita é o valor **líquido** das Receitas ativas. Os valores realizados devem ser calculados a partir dos registros reais. Não duplicar transações para preencher o planejamento.
+O realizado de receita é o valor **líquido** das Receitas recebidas e não canceladas. Os valores realizados devem ser calculados a partir dos registros reais. Não duplicar transações para preencher o planejamento.
 
 Criar restrições para evitar duplicidade de planejamento por empresa, data e indicador.
 
@@ -257,27 +261,16 @@ O fechamento diário, a abertura de caixa e a conferência de caixa físico fora
 removidos por decisão do usuário. Receitas e demais lançamentos podem ser feitos
 em qualquer data. Não reintroduzir sem autorização explícita.
 
-## 14. Inteligência artificial com Gemini
+## 14. Inteligência artificial (removida) e Projeção
 
-Implementar análise financeira a partir de prompts gerados pelo sistema (para cópia manual) e, opcionalmente, chamada automática à API do Gemini, desativável por configuração.
+Por decisão do usuário, toda a integração com IA (Google Gemini, prompts e
+registro de interações) foi removida. Não reintroduzir sem autorização
+explícita.
 
-A aplicação Django deve calcular previamente os indicadores e fornecer à IA apenas o contexto necessário para responder.
-
-A IA não deve acessar diretamente o banco de dados, executar SQL arbitrário ou modificar registros financeiros.
-
-Requisitos:
-
-- API key configurada por variável de ambiente.
-- Nunca incluir a chave no código versionado ou no JavaScript do navegador.
-- Definir timeouts, tratamento de erros e limites de utilização.
-- Tratar indisponibilidade da API sem impedir o funcionamento financeiro.
-- Não prometer precisão de previsões ou aconselhamento financeiro profissional.
-- Informar quando não houver dados suficientes.
-- Não inventar indicadores nem apresentar estimativas como valores reais.
-- Utilizar dados agregados e minimizar dados pessoais enviados à API.
-- Não enviar nomes, telefones ou outras informações identificáveis sem necessidade e avaliação adequada de privacidade.
-
-Durante o desenvolvimento, usar dados fictícios e testes controlados.
+O módulo **Projeção** (`apps/projection`, rota `/projecao/`) permanece: estima
+receita líquida e gastos pagos por dia com base no histórico da empresa. Não
+promete precisão, informa quando não há dados suficientes, não apresenta
+estimativas como valores reais e não envia dados a serviços externos.
 
 ## 15. PWA e proteção de dados
 
@@ -324,7 +317,8 @@ de produção. Quando houver dúvida sobre o destino, confirme antes de agir.
 
 - Utilizar armazenamento persistente em produção.
 - Documentar e testar backup consistente e restauração em ambiente isolado.
-- Separar credenciais de aplicação e administração, com privilégios mínimos.
+- Há uma única credencial de banco (`DATABASE_URL`), por decisão do usuário:
+  não há separação entre papel da aplicação e administração, nem RLS.
 - Evitar operações demoradas dentro de transações.
 - Tratar concorrência, bloqueios e erros de conexão.
 
@@ -345,7 +339,6 @@ Criar testes para, no mínimo:
 - Pagamento parcial e integral de contas a pagar.
 - Planejamento por dia da semana e calendário real.
 - Sobrescrita de previsão diária.
-- Tratamento de falhas da API Gemini.
 - Proteção CSRF e validação de permissões.
 
 Não considerar uma funcionalidade concluída apenas porque sua tela foi criada.
@@ -360,7 +353,6 @@ Manter atualizados:
 - Migrações do Django.
 - Instruções para criar o usuário administrador.
 - Instruções de backup e restauração.
-- Instruções para configurar a API Gemini.
 - Instruções para executar os testes.
 - Limitações conhecidas do MVP.
 

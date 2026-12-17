@@ -38,6 +38,25 @@ class CardMachineForm(forms.ModelForm):
 class RevenueForm(forms.Form):
     """Lançamento de receita. A maquininha é validada pela empresa do usuário."""
 
+    receipt_state = forms.ChoiceField(
+        label='Situação',
+        choices=[('received', 'Recebida'), ('pending', 'A receber')],
+        required=False,
+        initial='received',
+        widget=forms.Select(attrs={'class': 'form-select'}),
+    )
+    repeat = forms.ChoiceField(
+        label='Repetir',
+        choices=[('single', 'Não repetir'), ('fixed', 'Todo mês'),
+                 ('weekly', 'Toda semana'), ('installment', 'Parcelada')],
+        required=False,
+        initial='single',
+        widget=forms.Select(attrs={'class': 'form-select'}),
+    )
+    installments = forms.IntegerField(
+        label='Número de parcelas', required=False, min_value=2, max_value=120,
+        widget=forms.NumberInput(attrs={'class': 'form-control', 'min': '2', 'max': '120'}),
+    )
     date = forms.DateField(
         label='Data',
         widget=forms.DateInput(attrs={'class': 'form-control', 'type': 'date'}),
@@ -75,6 +94,37 @@ class RevenueForm(forms.Form):
             business=business, is_active=True
         )
 
+    def clean(self):
+        cleaned = super().clean()
+        repeat = cleaned.get('repeat')
+        if repeat and repeat != 'single':
+            if cleaned.get('receipt_state') != 'pending':
+                self.add_error('receipt_state', 'Receitas repetidas devem ser lançadas como a receber.')
+            if repeat == 'installment' and not cleaned.get('installments'):
+                self.add_error('installments', 'Informe o número de parcelas.')
+            if not (cleaned.get('description') or '').strip():
+                self.add_error('description', 'Informe uma descrição para a recorrência.')
+        return cleaned
+
+
+class ScheduledPaymentDetailsForm(forms.Form):
+    """Informa a forma de uma previsão antiga sem confirmar seu recebimento."""
+
+    method = forms.ChoiceField(
+        label='Forma de recebimento', choices=Revenue.METHOD_CHOICES,
+        widget=forms.Select(attrs={'class': 'form-select'}),
+    )
+    machine = forms.ModelChoiceField(
+        label='Maquininha', queryset=CardMachine.objects.none(), required=False,
+        empty_label='Selecione', widget=forms.Select(attrs={'class': 'form-select'}),
+    )
+
+    def __init__(self, *args, business, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['machine'].queryset = CardMachine.objects.filter(
+            business=business, is_active=True,
+        )
+
 
 class ScheduledReceiveForm(RevenueForm):
     """Confirmação de recebimento: o usuário escolhe a forma, a data e a maquininha."""
@@ -82,6 +132,9 @@ class ScheduledReceiveForm(RevenueForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         del self.fields['description']
+        del self.fields['receipt_state']
+        del self.fields['repeat']
+        del self.fields['installments']
         self.fields['date'].label = 'Data do recebimento'
         self.fields['gross_amount'].label = 'Valor recebido (bruto)'
 

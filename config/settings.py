@@ -30,7 +30,7 @@ def _env_bool(name, default=False):
     value = os.environ.get(name)
     if value is None:
         return default
-    # Remove aspas inseridas manualmente no .env (ex: GEMINI_ENABLED='True')
+    # Remove aspas inseridas manualmente no .env (ex: DJANGO_DEBUG='True')
     return value.strip().strip("'\"").lower() in ('1', 'true', 'yes', 'on')
 
 
@@ -73,7 +73,7 @@ INSTALLED_APPS = [
     'apps.payables',
     'apps.revenues',
     'apps.planning',
-    'apps.ai_assistant',
+    'apps.projection',
 ]
 
 MIDDLEWARE = [
@@ -227,13 +227,6 @@ if not DEBUG:
     SECURE_HSTS_PRELOAD = True
 
 
-# Integração com a API do Google Gemini.
-# A chave nunca deve ser versionada nem exposta ao navegador.
-
-GEMINI_API_KEY = _env_str('GEMINI_API_KEY', '')
-GEMINI_ENABLED = _env_bool('GEMINI_ENABLED', default=bool(GEMINI_API_KEY))
-GEMINI_MODEL = _env_str('GEMINI_MODEL', 'gemini-2.5-flash')
-GEMINI_TIMEOUT_SECONDS = int(_env_str('GEMINI_TIMEOUT_SECONDS', '15'))
 
 
 # Performance da suíte de testes

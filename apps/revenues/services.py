@@ -15,7 +15,9 @@ from django.db import transaction
 from django.db.models import Sum
 from django.utils import timezone
 
-from .models import CardMachine, Revenue
+from apps.businesses.models import Business
+
+from .models import CardMachine, Revenue, ScheduledRevenue
 
 ZERO = Decimal('0.00')
 CENT = Decimal('0.01')
@@ -41,26 +43,20 @@ def calculate_fee(gross_amount, rate):
 
 
 def active_revenues(business):
-    return Revenue.objects.filter(business=business, status=Revenue.STATUS_ACTIVE)
+    return Revenue.objects.filter(
+        business=business, status=Revenue.STATUS_ACTIVE, is_received=True
+    )
 
 
-def create_revenue(business, user, date, method, gross_amount, machine=None, description=''):
-    """
-    Lança uma receita. Cartão exige maquininha ativa da mesma empresa; a
-    taxa é copiada da maquininha no momento do lançamento. Dinheiro e Pix
-    não têm maquininha nem taxa.
-    """
+def payment_rate(business, method, machine, amount):
+    """Valida a forma e retorna a taxa aplicável no lançamento."""
     if method not in dict(Revenue.METHOD_CHOICES):
         raise ValidationError('Forma de recebimento inválida.')
-    if date is None:
-        raise ValidationError('Informe a data da receita.')
-
-    gross_amount = _to_money(gross_amount)
+    gross_amount = _to_money(amount)
     if gross_amount <= 0:
         raise ValidationError('O valor da receita deve ser maior que zero.')
     if gross_amount > MAX_GROSS_AMOUNT:
         raise ValidationError('O valor da receita excede o limite permitido.')
-
     if method in Revenue.CARD_METHODS:
         if machine is None:
             raise ValidationError('Escolha a maquininha para receitas no cartão.')
@@ -77,7 +73,19 @@ def create_revenue(business, user, date, method, gross_amount, machine=None, des
     fee_amount, net_amount = calculate_fee(gross_amount, fee_rate)
     if net_amount <= 0:
         raise ValidationError('O valor líquido da receita deve ser maior que zero.')
+    return fee_rate
 
+
+@transaction.atomic
+def create_revenue(business, user, date, method, gross_amount, machine=None, description='',
+                   is_received=True):
+    """Registra receita com taxa fixada no lançamento."""
+    Business.objects.select_for_update().get(pk=business.pk)
+    if date is None:
+        raise ValidationError('Informe a data da receita.')
+    gross_amount = _to_money(gross_amount)
+    fee_rate = payment_rate(business, method, machine, gross_amount)
+    fee_amount, net_amount = calculate_fee(gross_amount, fee_rate)
     return Revenue.objects.create(
         business=business,
         date=date,
@@ -89,34 +97,133 @@ def create_revenue(business, user, date, method, gross_amount, machine=None, des
         net_amount=net_amount,
         description=(description or '').strip(),
         created_by=user,
+        is_received=is_received,
+        received_at=timezone.now() if is_received else None,
+        received_by=user if is_received else None,
     )
+
+
+@transaction.atomic
+def receive_day(business, user, day):
+    """Confirma, em conjunto, as receitas pendentes da empresa na data."""
+    Business.objects.select_for_update().get(pk=business.pk)
+    scheduled_items = list(ScheduledRevenue.objects.select_for_update().filter(
+        business=business, due_date=day, status=ScheduledRevenue.STATUS_PENDING
+    ).order_by('pk'))
+    for item in scheduled_items:
+        if (item.method not in dict(Revenue.METHOD_CHOICES) or item.fee_rate is None
+                or (item.method in Revenue.CARD_METHODS and (
+                    item.machine_id is None or item.machine.business_id != business.pk
+                ))
+                or (item.method not in Revenue.CARD_METHODS and (
+                    item.machine_id is not None or item.fee_rate != Decimal('0')
+                ))
+                or not Decimal('0') <= item.fee_rate <= Decimal('100')):
+            raise ValidationError(
+                'Há previsões sem forma de pagamento válida neste dia. '
+                'Corrija os dados antes de confirmar o dia.'
+            )
+        fee, net = calculate_fee(item.expected_amount, item.fee_rate)
+        if net <= 0:
+            raise ValidationError('O valor líquido da receita deve ser maior que zero.')
+    now = timezone.now()
+    pending = Revenue.objects.filter(
+        business=business, date=day, status=Revenue.STATUS_ACTIVE, is_received=False
+    )
+    count = pending.update(is_received=True, received_at=now, received_by=user, updated_at=now)
+    for item in scheduled_items:
+        fee, net = calculate_fee(item.expected_amount, item.fee_rate)
+        revenue = Revenue.objects.create(
+            business=business, date=day, method=item.method, machine_id=item.machine_id,
+            gross_amount=item.expected_amount, fee_rate=item.fee_rate, fee_amount=fee,
+            net_amount=net, description=item.description, created_by=item.created_by,
+            is_received=True, received_at=now, received_by=user,
+        )
+        item.status = ScheduledRevenue.STATUS_RECEIVED
+        item.revenue = revenue
+        item.received_at = now
+        item.save(update_fields=['status', 'revenue', 'received_at', 'updated_at'])
+        count += 1
+    if not count:
+        raise ValidationError('Não há receitas pendentes para confirmar neste dia.')
+    return count
 
 
 @transaction.atomic
 def cancel_revenue(revenue, user):
     """Cancela a receita preservando o histórico. Não permite cancelar duas vezes."""
-    revenue = Revenue.objects.select_for_update().get(pk=revenue.pk, business=revenue.business)
+    Business.objects.select_for_update().get(pk=revenue.business_id)
+    revenue = Revenue.objects.select_for_update().get(pk=revenue.pk, business_id=revenue.business_id)
     if revenue.is_cancelled:
         raise ValidationError('Esta receita já foi cancelada.')
     revenue.status = Revenue.STATUS_CANCELLED
     revenue.cancelled_at = timezone.now()
     revenue.cancelled_by = user
     revenue.save(update_fields=['status', 'cancelled_at', 'cancelled_by', 'updated_at'])
+    ScheduledRevenue.objects.filter(
+        business_id=revenue.business_id, revenue=revenue,
+        status=ScheduledRevenue.STATUS_RECEIVED,
+    ).update(status=ScheduledRevenue.STATUS_CANCELLED, updated_at=revenue.cancelled_at)
     return revenue
 
 
 @transaction.atomic
-def delete_revenue(revenue):
+def delete_revenue(revenue, user):
+    """Oculta uma receita cancelada, preservando o registro e sua origem."""
+    Business.objects.select_for_update().get(pk=revenue.business_id)
+    revenue = Revenue.objects.select_for_update().get(pk=revenue.pk, business_id=revenue.business_id)
+    if not revenue.is_cancelled or revenue.deleted_at:
+        raise ValidationError('Somente receitas canceladas e não excluídas podem ser excluídas.')
+    now = timezone.now()
+    revenue.deleted_at = now
+    revenue.deleted_by = user
+    revenue.save(update_fields=['deleted_at', 'deleted_by', 'updated_at'])
+    ScheduledRevenue.objects.filter(
+        business_id=revenue.business_id, revenue=revenue,
+        status=ScheduledRevenue.STATUS_CANCELLED, deleted_at__isnull=True,
+    ).update(deleted_at=now, deleted_by=user, updated_at=now)
+
+
+@transaction.atomic
+def update_revenue(revenue, date, method, gross_amount, machine=None, description=''):
     """
-    Exclui definitivamente uma receita JÁ CANCELADA. Receitas ativas não
-    podem ser excluídas (devem ser canceladas antes), preservando a regra
-    de cancelamento auditável. Receitas canceladas não entram em nenhum
-    total, então a exclusão não altera indicadores.
+    Edita uma receita ativa (recebida ou a receber). Se a forma de
+    recebimento e a maquininha não mudaram, a taxa da época é preservada e só
+    o valor da taxa é recalculado; se mudaram, a taxa vigente da maquininha é
+    aplicada. Receitas canceladas ou excluídas não podem ser editadas.
     """
-    revenue = Revenue.objects.select_for_update().get(pk=revenue.pk, business=revenue.business)
-    if not revenue.is_cancelled:
-        raise ValidationError('Cancele a receita antes de excluí-la.')
-    revenue.delete()
+    Business.objects.select_for_update().get(pk=revenue.business_id)
+    revenue = Revenue.objects.select_for_update().get(pk=revenue.pk, business_id=revenue.business_id)
+    if revenue.is_cancelled or revenue.deleted_at:
+        raise ValidationError('Somente receitas ativas podem ser editadas.')
+    if date is None:
+        raise ValidationError('Informe a data da receita.')
+    gross_amount = _to_money(gross_amount)
+    machine_id = machine.pk if machine else None
+    if method == revenue.method and machine_id == revenue.machine_id:
+        if gross_amount <= 0:
+            raise ValidationError('O valor da receita deve ser maior que zero.')
+        if gross_amount > MAX_GROSS_AMOUNT:
+            raise ValidationError('O valor da receita excede o limite permitido.')
+        fee_rate = revenue.fee_rate
+    else:
+        fee_rate = payment_rate(revenue.business, method, machine, gross_amount)
+    fee_amount, net_amount = calculate_fee(gross_amount, fee_rate)
+    if net_amount <= 0:
+        raise ValidationError('O valor líquido da receita deve ser maior que zero.')
+    revenue.date = date
+    revenue.method = method
+    revenue.machine = machine
+    revenue.gross_amount = gross_amount
+    revenue.fee_rate = fee_rate
+    revenue.fee_amount = fee_amount
+    revenue.net_amount = net_amount
+    revenue.description = (description or '').strip()
+    revenue.save(update_fields=[
+        'date', 'method', 'machine', 'gross_amount', 'fee_rate', 'fee_amount',
+        'net_amount', 'description', 'updated_at',
+    ])
+    return revenue
 
 
 def totals(business, start_date, end_date):
@@ -190,6 +297,63 @@ def totals_by_method(business, start_date, end_date):
 
 def active_machines(business):
     return CardMachine.objects.filter(business=business, is_active=True)
+
+
+def pending_revenue_totals(business, start_date, end_date):
+    """
+    Receitas ainda NÃO recebidas no período (lançamentos "a receber" e
+    previsões pendentes). Não são dinheiro que entrou: são usadas apenas
+    para o saldo previsto. Previsões já recebidas têm uma Revenue vinculada
+    e, portanto, não são contadas aqui (evita contagem dupla).
+    """
+    gross = fee = net = ZERO
+    revenues = Revenue.objects.filter(
+        business=business, date__gte=start_date, date__lte=end_date,
+        status=Revenue.STATUS_ACTIVE, is_received=False, deleted_at__isnull=True,
+    )
+    for revenue in revenues:
+        gross += revenue.gross_amount
+        fee += revenue.fee_amount
+        net += revenue.net_amount
+    scheduled_items = ScheduledRevenue.objects.filter(
+        business=business, due_date__gte=start_date, due_date__lte=end_date,
+        status=ScheduledRevenue.STATUS_PENDING, deleted_at__isnull=True,
+        revenue__isnull=True,
+    )
+    for item in scheduled_items:
+        item_fee, item_net = calculate_fee(item.expected_amount, item.fee_rate)
+        gross += item.expected_amount
+        fee += item_fee
+        net += item_net
+    return {'gross': gross, 'fee': fee, 'net': net}
+
+
+def month_balance(business, start_date, end_date):
+    """
+    Saldo do período = receita líquida recebida + receita líquida a receber
+    (prevista) − gastos (pagos + a pagar, exceto cancelados).
+    """
+    from apps.payables.models import Payable
+
+    received = totals(business, start_date, end_date)
+    pending = pending_revenue_totals(business, start_date, end_date)
+    expenses_paid = expenses_pending = ZERO
+    payables = Payable.objects.filter(
+        business=business, due_date__gte=start_date, due_date__lte=end_date,
+    ).exclude(status=Payable.STATUS_CANCELLED)
+    for payable in payables:
+        expenses_paid += payable.paid_amount
+        expenses_pending += payable.balance
+    expenses_total = expenses_paid + expenses_pending
+    return {
+        'received': received,
+        'pending': pending,
+        'expected_net': received['net'] + pending['net'],
+        'expenses_paid': expenses_paid,
+        'expenses_pending': expenses_pending,
+        'expenses_total': expenses_total,
+        'balance': received['net'] + pending['net'] - expenses_total,
+    }
 
 
 # --- Indicadores do período (usados pela assistente de IA) -------------

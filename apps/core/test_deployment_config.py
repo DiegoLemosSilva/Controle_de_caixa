@@ -19,7 +19,6 @@ class DeploymentConfigurationTests(SimpleTestCase):
             'DJANGO_TRUST_PROXY_HTTPS': 'True',
             'DJANGO_SECURE_COOKIES': 'True',
             'DJANGO_SECURE_SSL_REDIRECT': 'True',
-            'GEMINI_ENABLED': 'False',
         })
         env.update(overrides)
         code = (

@@ -260,7 +260,9 @@ class RevenueViewTests(RevenueBaseTestCase):
         cancel_revenue(active, self.user)
         response = self.client.post(reverse('revenues:revenue_delete', args=[active.pk]))
         self.assertEqual(response.status_code, 302)
-        self.assertFalse(Revenue.objects.filter(pk=active.pk).exists())
+        active.refresh_from_db()
+        self.assertIsNotNone(active.deleted_at)
+        self.assertEqual(active.deleted_by, self.user)
 
     def test_delete_blocks_other_business_and_get(self):
         foreign = create_revenue(self.other, self.other_user, self.day, 'pix', Decimal('10.00'))
@@ -338,3 +340,213 @@ class CardMachineViewTests(RevenueBaseTestCase):
         self.client.post(reverse('revenues:machine_toggle_active', args=[self.machine.pk]))
         self.machine.refresh_from_db()
         self.assertFalse(self.machine.is_active)
+
+
+from apps.payables.models import Payable  # noqa: E402
+from .series_services import cancel_scheduled, create_single_scheduled, receive_scheduled  # noqa: E402
+from .services import month_balance, pending_revenue_totals  # noqa: E402
+
+
+class MonthBalanceTests(RevenueBaseTestCase):
+    """Saldo = líquido recebido + líquido a receber (previsto) - gastos."""
+
+    def setUp(self):
+        super().setUp()
+        self.start, self.end = date(2026, 5, 1), date(2026, 5, 31)
+
+    def _payable(self, business, user, amount):
+        return Payable.objects.create(
+            business=business, description='Conta', original_amount=Decimal(amount),
+            due_date=self.day, created_by=user,
+        )
+
+    def test_balance_sums_received_pending_and_subtracts_expenses(self):
+        create_revenue(self.business, self.user, self.day, 'pix', Decimal('100.00'))
+        create_revenue(
+            self.business, self.user, self.day, 'credito', Decimal('200.00'),
+            machine=self.machine, is_received=False,
+        )  # taxa 3,50% -> líquido 193,00
+        create_single_scheduled(self.business, self.user, 'Prevista', Decimal('50.00'), self.day)
+        cancelled = create_single_scheduled(
+            self.business, self.user, 'Cancelada', Decimal('999.00'), self.day
+        )
+        cancel_scheduled(cancelled)
+        self._payable(self.business, self.user, '60.00')
+
+        result = month_balance(self.business, self.start, self.end)
+        self.assertEqual(result['received']['net'], Decimal('100.00'))
+        self.assertEqual(result['pending']['net'], Decimal('243.00'))
+        self.assertEqual(result['expenses_total'], Decimal('60.00'))
+        self.assertEqual(result['balance'], Decimal('283.00'))
+
+    def test_received_scheduled_is_not_counted_twice(self):
+        scheduled = create_single_scheduled(
+            self.business, self.user, 'Prevista', Decimal('80.00'), self.day
+        )
+        self.assertEqual(
+            pending_revenue_totals(self.business, self.start, self.end)['net'], Decimal('80.00')
+        )
+        receive_scheduled(scheduled, self.user, 'pix', received_date=self.day)
+        result = month_balance(self.business, self.start, self.end)
+        self.assertEqual(result['pending']['net'], Decimal('0.00'))
+        self.assertEqual(result['received']['net'], Decimal('80.00'))
+        self.assertEqual(result['balance'], Decimal('80.00'))
+
+    def test_balance_ignores_deleted_cancelled_and_other_business(self):
+        create_single_scheduled(self.other, self.other_user, 'Outra', Decimal('500.00'), self.day)
+        self._payable(self.other, self.other_user, '70.00')
+        deleted = create_revenue(
+            self.business, self.user, self.day, 'pix', Decimal('30.00'), is_received=False
+        )
+        cancel_revenue(deleted, self.user)
+        result = month_balance(self.business, self.start, self.end)
+        self.assertEqual(result['balance'], Decimal('0.00'))
+
+    def test_pending_revenue_does_not_change_received_totals(self):
+        create_single_scheduled(self.business, self.user, 'Prevista', Decimal('50.00'), self.day)
+        self.assertEqual(totals(self.business, self.start, self.end)['net'], Decimal('0.00'))
+
+    def test_dashboard_shows_balance_for_manager_but_not_operator(self):
+        from django.contrib.auth.models import Group
+        from apps.businesses.services import OPERATOR_GROUP_NAME
+
+        create_single_scheduled(self.business, self.user, 'Prevista', Decimal('50.00'), self.day)
+        client = Client()
+        client.login(username='gerente', password='senha12345')
+        response = client.get(reverse('revenues:dashboard'), {'year': 2026, 'month': 5})
+        self.assertEqual(response.context['balance_summary']['balance'], Decimal('50.00'))
+        self.assertContains(response, 'Saldo do mês')
+
+        self.user.groups.add(Group.objects.get_or_create(name=OPERATOR_GROUP_NAME)[0])
+        response = client.get(reverse('revenues:dashboard'), {'year': 2026, 'month': 5})
+        self.assertNotContains(response, 'Saldo do mês')
+
+
+class RevenueUpdateTests(RevenueBaseTestCase):
+    def setUp(self):
+        super().setUp()
+        self.client = Client()
+        self.client.login(username='gerente', password='senha12345')
+
+    def _data(self, **overrides):
+        data = {
+            'date': self.day.isoformat(), 'method': 'credito', 'machine': self.machine.pk,
+            'gross_amount': '200.00', 'description': 'Editada',
+        }
+        data.update(overrides)
+        return data
+
+    def test_edit_keeps_original_rate_when_method_and_machine_unchanged(self):
+        revenue = create_revenue(
+            self.business, self.user, self.day, 'credito', Decimal('100.00'), machine=self.machine
+        )
+        self.machine.credit_rate = Decimal('9.00')
+        self.machine.save()
+        response = self.client.post(
+            reverse('revenues:revenue_update', args=[revenue.pk]), self._data()
+        )
+        self.assertEqual(response.status_code, 302)
+        revenue.refresh_from_db()
+        self.assertEqual(revenue.gross_amount, Decimal('200.00'))
+        self.assertEqual(revenue.fee_rate, Decimal('3.50'))
+        self.assertEqual(revenue.fee_amount, Decimal('7.00'))
+        self.assertEqual(revenue.net_amount, Decimal('193.00'))
+        self.assertEqual(revenue.description, 'Editada')
+
+    def test_edit_to_cash_clears_fee_and_machine(self):
+        revenue = create_revenue(
+            self.business, self.user, self.day, 'credito', Decimal('100.00'), machine=self.machine
+        )
+        self.client.post(
+            reverse('revenues:revenue_update', args=[revenue.pk]),
+            self._data(method='dinheiro', machine=''),
+        )
+        revenue.refresh_from_db()
+        self.assertEqual(revenue.method, 'dinheiro')
+        self.assertIsNone(revenue.machine)
+        self.assertEqual(revenue.fee_amount, Decimal('0.00'))
+        self.assertEqual(revenue.net_amount, Decimal('200.00'))
+
+    def test_edit_pending_revenue_keeps_it_pending(self):
+        revenue = create_revenue(
+            self.business, self.user, self.day, 'pix', Decimal('50.00'), is_received=False
+        )
+        self.client.post(
+            reverse('revenues:revenue_update', args=[revenue.pk]),
+            self._data(method='pix', machine='', gross_amount='60.00'),
+        )
+        revenue.refresh_from_db()
+        self.assertFalse(revenue.is_received)
+        self.assertEqual(revenue.gross_amount, Decimal('60.00'))
+
+    def test_cancelled_revenue_cannot_be_edited(self):
+        revenue = create_revenue(self.business, self.user, self.day, 'pix', Decimal('50.00'))
+        cancel_revenue(revenue, self.user)
+        self.client.post(
+            reverse('revenues:revenue_update', args=[revenue.pk]),
+            self._data(method='pix', machine='', gross_amount='99.00'),
+        )
+        revenue.refresh_from_db()
+        self.assertEqual(revenue.gross_amount, Decimal('50.00'))
+
+    def test_other_business_cannot_edit(self):
+        foreign = create_revenue(self.other, self.other_user, self.day, 'pix', Decimal('50.00'))
+        response = self.client.post(
+            reverse('revenues:revenue_update', args=[foreign.pk]),
+            self._data(method='pix', machine='', gross_amount='99.00'),
+        )
+        self.assertEqual(response.status_code, 404)
+        foreign.refresh_from_db()
+        self.assertEqual(foreign.gross_amount, Decimal('50.00'))
+
+    def test_machine_from_other_business_is_rejected(self):
+        revenue = create_revenue(self.business, self.user, self.day, 'pix', Decimal('50.00'))
+        self.client.post(
+            reverse('revenues:revenue_update', args=[revenue.pk]),
+            self._data(method='debito', machine=self.other_machine.pk),
+        )
+        revenue.refresh_from_db()
+        self.assertEqual(revenue.method, 'pix')
+
+    def test_operator_cannot_edit_and_csrf_is_enforced(self):
+        from django.contrib.auth.models import Group
+        from apps.businesses.services import OPERATOR_GROUP_NAME
+
+        revenue = create_revenue(self.business, self.user, self.day, 'pix', Decimal('50.00'))
+        url = reverse('revenues:revenue_update', args=[revenue.pk])
+        csrf_client = Client(enforce_csrf_checks=True)
+        csrf_client.login(username='gerente', password='senha12345')
+        self.assertEqual(csrf_client.post(url, self._data()).status_code, 403)
+        self.user.groups.add(Group.objects.get_or_create(name=OPERATOR_GROUP_NAME)[0])
+        self.assertEqual(self.client.post(url, self._data()).status_code, 403)
+        revenue.refresh_from_db()
+        self.assertEqual(revenue.gross_amount, Decimal('50.00'))
+
+    def test_edit_button_shown_for_active_but_not_cancelled(self):
+        active = create_revenue(self.business, self.user, self.day, 'pix', Decimal('11.00'))
+        cancelled = create_revenue(self.business, self.user, self.day, 'pix', Decimal('22.00'))
+        cancel_revenue(cancelled, self.user)
+        response = self.client.get(reverse('revenues:dashboard'), {'year': 2026, 'month': 5})
+        self.assertContains(
+            response, f'action="{reverse("revenues:revenue_update", args=[active.pk])}"'
+        )
+        self.assertNotContains(
+            response, f'action="{reverse("revenues:revenue_update", args=[cancelled.pk])}"'
+        )
+
+
+class DashboardOrderingTests(RevenueBaseTestCase):
+    def test_days_and_entries_are_listed_in_ascending_order(self):
+        client = Client()
+        client.login(username='gerente', password='senha12345')
+        create_revenue(self.business, self.user, date(2026, 5, 20), 'pix', Decimal('20.00'))
+        create_revenue(self.business, self.user, date(2026, 5, 1), 'pix', Decimal('1.00'))
+        create_revenue(self.business, self.user, date(2026, 5, 31), 'pix', Decimal('31.00'))
+        first = create_revenue(self.business, self.user, date(2026, 5, 10), 'pix', Decimal('10.00'))
+        second = create_revenue(self.business, self.user, date(2026, 5, 10), 'pix', Decimal('11.00'))
+
+        response = client.get(reverse('revenues:dashboard'), {'year': 2026, 'month': 5})
+        days = [group['date'].day for group in response.context['groups']]
+        self.assertEqual(days, [1, 10, 20, 31])
+        day_10 = next(g for g in response.context['groups'] if g['date'].day == 10)
+        self.assertEqual([r.pk for r in day_10['revenues']], [first.pk, second.pk])

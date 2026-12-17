@@ -12,7 +12,6 @@ Django, Django Templates, Bootstrap 5, JavaScript puro e PostgreSQL.
 - Apache ECharts 6.1.0 para gráficos, distribuído localmente
 - PostgreSQL
 - PWA (Web App Manifest + Service Worker)
-- API do Google Gemini (opcional, desativável)
 
 ## Instalação
 
@@ -44,16 +43,15 @@ python manage.py migrate
 Instale as dependências de `requirements.txt` e configure `DATABASE_URL`
 no `.env` com a URL PostgreSQL fornecida pelo serviço, incluindo os
 parâmetros TLS exigidos. Não compartilhe ou versione credenciais.
-Para manutenção explícita, `DATABASE_ADMIN_URL` pode ser mantida no mesmo
-`.env`; a aplicação não a utiliza automaticamente. Proteja o arquivo:
-quem puder lê-lo terá acesso a todas as credenciais nele armazenadas.
+Há uma única credencial de banco (`DATABASE_URL`), usada pela aplicação, pelas
+migrações e pelos testes. Proteja o arquivo `.env`: quem puder lê-lo terá
+acesso total ao banco.
 
 Antes do corte, faça e teste um backup consistente, ensaie a migração e
 reconcilie os dados. Não execute `migrate` ou testes contra um banco de
 produção sem avaliar o destino e as permissões. Use um banco ou branch
-descartável para testes. O RLS experimental foi descontinuado: o isolamento
-entre empresas depende das validações e filtros do código. Uma credencial
-proprietária não deve ser usada como papel normal da aplicação.
+descartável para testes. O isolamento entre empresas depende das validações
+e filtros do código (não há RLS no banco).
 
 O procedimento de auditoria, ensaio, corte e reversão está em
 [`docs/migracao-postgresql.md`](docs/migracao-postgresql.md).
@@ -133,15 +131,12 @@ Configure no Render, sem adicionar segredos ao Git:
 - `DJANGO_SECRET_KEY`: chave aleatória forte e exclusiva do ambiente.
 - `DJANGO_ALLOWED_HOSTS`: domínio do serviço, sem `https://`.
 - `DJANGO_CSRF_TRUSTED_ORIGINS`: origem completa, por exemplo `https://seu-servico.onrender.com`.
-- `DATABASE_URL`: URL PostgreSQL com credencial restrita e TLS.
+- `DATABASE_URL`: URL PostgreSQL com TLS.
 - `DJANGO_SECURE_COOKIES=True`, `DJANGO_TRUST_PROXY_HTTPS=True` e
   `DJANGO_SECURE_SSL_REDIRECT=True`.
-- `GEMINI_ENABLED=False` inicialmente. Para testar a IA, configure também
-  `GEMINI_API_KEY` e `GEMINI_MODEL` nas variáveis privadas do serviço.
 
-Execute `python manage.py migrate` separadamente com credencial de migração,
-apontando para o banco de teste confirmado; não use a credencial proprietária
-como credencial normal da aplicação. O build não aplica migrações.
+Execute `python manage.py migrate` separadamente, apontando para o banco de
+teste confirmado. O build não aplica migrações.
 Crie um usuário com empresa vinculada usando `create_business_user`; evite
 passar senhas reais por comandos que possam ser registrados em histórico.
 
@@ -152,11 +147,9 @@ permitir alterações financeiras diretas e o isolamento depende do código.
 
 ### PostgreSQL e isolamento empresarial
 
-Neste ambiente, o `.env` seleciona o PostgreSQL sem RLS e contém a
-`DATABASE_URL` do papel restrito da aplicação. O comando normal
-`python manage.py runserver` usa essa configuração, salvo se variáveis
-de ambiente a sobrescreverem. A URL administrativa, quando necessária,
-pode ser armazenada como `DATABASE_ADMIN_URL` no mesmo arquivo.
+Neste ambiente, o `.env` contém a `DATABASE_URL` do PostgreSQL. O comando
+normal `python manage.py runserver` usa essa configuração, salvo se variáveis
+de ambiente a sobrescreverem.
 
 Gravações são feitas no PostgreSQL configurado. O Admin padrão depende das
 permissões Django e pode permitir acesso e alterações financeiras diretas.
@@ -168,11 +161,9 @@ precisam de revisão antes de uso em produção. Veja
 ## Executar os testes automatizados
 
 Não execute testes contra o banco PostgreSQL de uso da aplicação. Configure
-uma URL e credenciais administrativas para um banco ou branch descartável,
-defina essa URL como `DATABASE_URL` somente na sessão de testes e execute
-`python manage.py test`.
-Não substitua a URL da aplicação permanentemente pela administrativa.
-O usuário de teste precisa ter permissão de criar o banco de testes do Django.
+a URL de um banco ou branch descartável, defina-a como `DATABASE_URL`
+somente na sessão de testes e execute `python manage.py test`.
+O usuário precisa ter permissão de criar o banco de testes do Django.
 
 **Nota de performance**: a suíte usa `MD5PasswordHasher` em vez do
 `PBKDF2PasswordHasher` padrão do Django **apenas durante os testes**
@@ -199,9 +190,10 @@ Os testes cobrem, entre outros pontos exigidos pelo `AGENTS.md`:
 - Planejamento por dia da semana respeitando o calendário real, com
   os indicadores Receita líquida (das Receitas lançadas) e Gastos
   (despesas pagas).
-- Geração do prompt de análise de IA sem chamada a serviços externos, e
-  tratamento de falhas da chamada automática à API do Gemini (mantida no
-  código para uso futuro) sem interromper o sistema.
+- Receitas a receber (fixa, semanal, parcelada e avulsa): geração sem
+  duplicar datas, previsões fora dos totais, confirmação com taxa da época,
+  desfazer recebimento e permissões do Operador.
+- Projeção mensal baseada no histórico de receitas e contas pagas.
 
 ## Contas a pagar recorrentes (Fixa, Semanal e Parcelada)
 
@@ -277,10 +269,39 @@ incompletos. Quando não há amostras, a tabela mostra valores zerados por
 falta de dados, com aviso; totais sem todos os dias são apresentados como parciais.
 Estimativas não são valores realizados nem garantias de resultados.
 
-No menu **Projeção**, selecione mês e ano para consultar a tabela diária,
-os totais estimados e as datas usadas em cada média. A tela não utiliza
-IA nem envia dados a serviços externos. Os registros e serviços legados
-de IA permanecem preservados, mas não são acessados por esta tela.
+No menu **Projeção** (`/projecao/`), selecione mês e ano para consultar a
+tabela diária, os totais estimados e as datas usadas em cada média. A tela
+não envia dados a serviços externos.
+
+## Receitas recebidas e a receber
+
+Na própria tela **Receitas**, tudo está em um único lugar — sem menus secundários. A tela foi redesenhada com foco em uso pelo celular:
+
+- **Resumo em destaque:** líquido recebido em evidência; bruto e taxas em segundo plano.
+- **Chip de pendente:** valor a receber separado dos totais de entrada.
+- **Formulário compacto:** botões de situação (Recebida / A receber) e forma de recebimento (Dinheiro, Pix, Débito, Crédito) em vez de selects. Campo de valor grande. Data, observação e repetição em "Mais opções" recolhível.
+- **Filtros por situação:** chips deslizáveis para ver só recebidos, a receber ou cancelados.
+- **Lançamentos compactos:** cada entrada exibe ícone da forma, descrição, valor líquido e ações. Cancelados aparecem esmaecidos com risco.
+- **Maquininhas e recorrências:** painéis recolhíveis na própria tela, sem página separada. Apenas gestor os vê.
+- **Atrasos:** painel recolhível que lista lançamentos atrasados de outros meses.
+- **Desktop:** layout de duas colunas (formulário à esquerda, lançamentos à direita).
+
+Para retirar um lançamento da lista, cancele-o primeiro e selecione **Excluir**. A exclusão é lógica: o histórico, a data e o usuário responsável são preservados para auditoria. Ocorrências recorrentes excluídas não são recriadas e não alteram as demais ocorrências.
+
+Na tela **Receitas**, escolha a data, a forma de pagamento e a situação:
+**Recebida** ou **A receber**. Em cartão, informe a maquininha; a taxa fica
+registrada no lançamento. Valores pendentes não entram nos totais recebidos,
+no planejamento ou nas projeções.
+
+Quando os valores entrarem, use **Confirmar receitas do dia** para confirmar
+em conjunto todos os lançamentos pendentes daquela data. Os totais usam a
+data informada no lançamento, mesmo que a confirmação aconteça depois.
+
+O gestor pode criar receitas mensais, semanais ou parceladas no mesmo
+formulário, escolhendo **A receber** e informando uma observação. O valor
+informado é o de cada parcela. Previsões antigas sem forma de pagamento
+precisam ter essa informação completada antes da confirmação conjunta.
+O histórico e as séries anteriores permanecem acessíveis.
 
 ## Backup e restauração do PostgreSQL
 
@@ -336,15 +357,16 @@ apps/
     payables/       Contas a pagar e pagamentos
     revenues/       Receitas diárias (bruto, taxa, líquido) e maquininhas
     planning/       Planejamento financeiro mensal
-    ai_assistant/   Integração com a API do Google Gemini
+    projection/     Projeção mensal de receitas e gastos
 templates/          Templates HTML (Bootstrap 5)
 static/             CSS, JS e arquivos do PWA
 ```
 
 ## Limitações conhecidas do MVP
 
-- **Receitas** (menu Receitas) é o único registro de dinheiro que entrou.
-  Cada lançamento guarda valor bruto, taxa (%) e valor líquido. Cartão
+- **Receitas** (menu Receitas): apenas lançamentos recebidos e não cancelados
+  representam dinheiro que entrou. Cada lançamento guarda valor bruto, taxa
+  (%) e valor líquido. Cartão
   exige uma maquininha cadastrada (taxa de débito e de crédito distintas,
   sem parcelamento); Pix e dinheiro não têm taxa. A taxa é gravada no
   momento do lançamento: alterar a maquininha depois não muda lançamentos
@@ -374,21 +396,10 @@ static/             CSS, JS e arquivos do PWA
   para múltiplos usuários por empresa no futuro).
 - A instalação do PWA depende do navegador e deve ser validada em dispositivos
   Android e iOS; as opções e a experiência podem variar.
-- A integração com Gemini depende de uma chave de API externa e está sujeita
-  aos termos de uso e disponibilidade do serviço do Google.
 - Como não há mais fechamento de dia, receitas e pagamentos podem ser
   lançados ou cancelados em qualquer data; a proteção contra alterações
   em datas passadas deixou de existir (decisão do usuário).
-- Ao migrar um banco antigo, as tabelas de vendas, comandas, caixa e
-  produtos devem ser removidas por um usuário dono do banco, pois a
-  credencial normal da aplicação não tem permissão para isso.
-- Tabelas criadas por migrações executadas com a credencial de
-  administração (dona do banco) não ficam acessíveis ao papel da
-  aplicação, que então recebe "permission denied for table ...". Após
-  migrar, execute `python scripts/grant_revenues_permissions.py` (usa
-  `DATABASE_ADMIN_URL` do `.env`) para conceder as permissões nas tabelas
-  `revenues_*` e `receivables_*`. Para novas tabelas, adapte o script
-  (ver também `scripts/grant_payableseries_permissions.py`).
-- A tabela `payables_suppressedoccurrence` (migração `payables.0005`)
-  precisa de permissão `SELECT, INSERT, UPDATE, DELETE` e uso da sequência
-  de ID para o papel da aplicação.
+- O módulo de IA (Gemini) foi removido; a migração `core.0004` apaga suas
+  tabelas do banco.
+- Há uma única credencial de banco (`DATABASE_URL`), sem separação entre
+  papel da aplicação e administração.

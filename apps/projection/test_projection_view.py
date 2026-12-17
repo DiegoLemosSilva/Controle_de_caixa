@@ -19,9 +19,9 @@ class ProjectionViewTests(TestCase):
         self.user = get_user_model().objects.create_user(username='gerente', password='senha123')
         BusinessOwner.objects.create(user=self.user, business=self.business)
         self.client.force_login(self.user)
-        self.url = reverse('ai_assistant:analysis_list')
+        self.url = reverse('projection:projection')
 
-    @patch('apps.ai_assistant.projection.timezone.localdate', return_value=date(2026, 12, 10))
+    @patch('apps.projection.projection.timezone.localdate', return_value=date(2026, 12, 10))
     def test_month_and_values(self, mock_today):
         for d, value in ((date(2025, 4, 10), '100'), (date(2025, 7, 10), '200'), (date(2026, 9, 10), '300')):
             create_revenue(self.business, self.user, d, 'pix', Decimal(value))
@@ -36,7 +36,7 @@ class ProjectionViewTests(TestCase):
         self.assertEqual(day['revenue'], Decimal('200.00'))
         self.assertEqual(day['difference'], Decimal('200.00'))
 
-    @patch('apps.ai_assistant.projection.timezone.localdate', return_value=date(2026, 12, 10))
+    @patch('apps.projection.projection.timezone.localdate', return_value=date(2026, 12, 10))
     def test_historical_dates_and_values_are_visible_in_projected_row(self, mock_today):
         historical = [
             (date(2025, 4, 10), '100.00', '10.00'),
@@ -63,7 +63,7 @@ class ProjectionViewTests(TestCase):
         self.assertContains(response, 'data-proj-day="proj-tpl-20261210"')
         self.assertNotContains(response, '<table')
 
-    @patch('apps.ai_assistant.projection.timezone.localdate', return_value=date(2026, 12, 10))
+    @patch('apps.projection.projection.timezone.localdate', return_value=date(2026, 12, 10))
     def test_summary_and_month_navigation(self, mock_today):
         create_revenue(self.business, self.user, date(2026, 9, 10), 'pix', Decimal('300'))
         response = self.client.get(self.url, {'month': '2026-12'})
@@ -72,8 +72,8 @@ class ProjectionViewTests(TestCase):
         self.assertContains(response, 'dias com histórico')
         self.assertContains(response, 'href="?month=2026-11"')
         self.assertContains(response, 'href="?month=2027-01"')
-        self.assertContains(response, 'js/ai_assistant/projection.js')
-        self.assertContains(response, 'css/ai_assistant/projection.css')
+        self.assertContains(response, 'js/projection/projection.js')
+        self.assertContains(response, 'css/projection/projection.css')
         self.assertNotContains(response, 'echarts')
         self.assertEqual(response.context['difference_tone'], 'positive')
 
@@ -83,7 +83,7 @@ class ProjectionViewTests(TestCase):
         self.assertContains(response, 'R$ 0,00 por falta de dados')
         self.assertNotContains(response, 'Total estimado')
         self.assertNotContains(response, 'data-proj-day=')
-        self.assertNotContains(response, 'js/ai_assistant/projection.js')
+        self.assertNotContains(response, 'js/projection/projection.js')
 
     def test_invalid_month(self):
         response = self.client.get(self.url, {'month': '2026-99'})
@@ -96,10 +96,3 @@ class ProjectionViewTests(TestCase):
         other_user = get_user_model().objects.create_user(username='semempresa', password='senha123')
         self.client.force_login(other_user)
         self.assertEqual(self.client.get(self.url).status_code, 403)
-
-    @patch('apps.ai_assistant.services._call_gemini')
-    def test_no_ai_request_or_interaction(self, mock_call):
-        from .models import AIInteraction
-        self.client.get(self.url, {'month': '2026-12'})
-        mock_call.assert_not_called()
-        self.assertFalse(AIInteraction.objects.exists())

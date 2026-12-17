@@ -32,7 +32,7 @@
     </header>
 
     <div class="payable-summary-balance">
-        <div class="payable-summary-balance-label">Saldo do mês <small>(receita &minus; gastos)</small></div>
+        <div class="payable-summary-balance-label">Saldo do mês <small>(receita recebida + a receber &minus; gastos)</small></div>
         <div class="payable-summary-balance-row">
             <span class="payable-summary-balance-value">{% if month_balance < 0 %}&minus; {% endif %}R$ {{ month_balance|floatformat:2|cut:"-" }}</span>
             <span class="payable-summary-trend">
@@ -56,6 +56,7 @@
                 <div class="payable-summary-label">Receita líquida</div>
                 <div class="payable-summary-value">R$ {{ revenue_net|floatformat:2 }}</div>
                 <div class="payable-summary-sub">Bruto R$ {{ revenue_gross|floatformat:2 }} · Taxas R$ {{ revenue_fee|floatformat:2 }}</div>
+                <div class="payable-summary-sub">A receber (previsto, líquido) R$ {{ revenue_pending_net|floatformat:2 }}</div>
             </div>
         </div>
 

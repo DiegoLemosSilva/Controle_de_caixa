@@ -3,15 +3,14 @@
 ## Configuração e segurança
 
 O PostgreSQL é o banco da aplicação. Configure `DATABASE_URL` no `.env`
-existente ou no ambiente, usando a credencial restrita da aplicação, TLS e
-sem versionar credenciais. `DATABASE_ADMIN_URL`, quando armazenada no mesmo
-`.env`, é reservada à manutenção e não é usada automaticamente pelo Django.
-Proteja o acesso ao arquivo, pois ele pode conter ambas as credenciais.
+existente ou no ambiente, com TLS e sem versionar credenciais. Há uma única
+credencial, usada pela aplicação, pelas migrações e pelos testes (decisão do
+usuário: não há mais separação entre papel da aplicação e administração).
+Proteja o acesso ao `.env`, pois quem o lê tem acesso total ao banco.
 
-Separe as credenciais de administração e migração das credenciais da
-aplicação. O papel da aplicação não deve ser dono das tabelas nem ter
-privilégios de superusuário ou BYPASSRLS. Se uma credencial for exposta,
-rotacione-a e atualize a configuração sem registrar o segredo.
+Como a credencial tem privilégios de administração, uma falha na aplicação
+pode ter impacto maior. Se uma credencial for exposta, rotacione-a e atualize
+a configuração sem registrar o segredo.
 
 Não execute migrações, importações ou testes de ensaio no banco em uso.
 Use um banco ou branch comprovadamente descartável, com credenciais
@@ -37,7 +36,7 @@ Em caso de inconsistência, investigue antes de corrigir dados.
 
 ## Isolamento entre empresas
 
-O RLS experimental foi descontinuado. Em instalações novas,
+O RLS experimental foi descontinuado e não é mais usado. Em instalações novas,
 `core.0002_financial_rls` não habilita políticas; em bancos existentes,
 `core.0003_disable_application_rls` desativa o RLS nas tabelas dos aplicativos
 deste projeto no schema ativo, mantendo políticas inativas e preservando os dados.

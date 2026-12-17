@@ -27,7 +27,7 @@ from .series_services import (
     update_scheduled,
     update_series_and_future_occurrences,
 )
-from .services import totals
+from .services import cancel_revenue, delete_revenue, totals
 
 User = get_user_model()
 
@@ -215,23 +215,51 @@ class EditAndDeleteTests(ScheduledBase):
         with self.assertRaises(ValidationError):
             cancel_scheduled(scheduled)
 
-    def test_delete_single_works_but_series_and_received_are_rejected(self):
+    def test_delete_only_cancelled_preserves_audit_and_series_dates(self):
         single = create_single_scheduled(
             self.business, self.user, 'Avulsa', Decimal('100.00'), self.today
         )
-        delete_scheduled(single)
-        self.assertFalse(ScheduledRevenue.objects.filter(pk=single.pk).exists())
-
-        occurrence = self.fixed_series().occurrences.first()
         with self.assertRaises(ValidationError):
-            delete_scheduled(occurrence)
+            delete_scheduled(single, self.user)
+        cancel_scheduled(single)
+        delete_scheduled(single, self.user)
+        single.refresh_from_db()
+        self.assertIsNotNone(single.deleted_at)
+        self.assertEqual(single.deleted_by, self.user)
+
+        series = self.fixed_series()
+        occurrence = series.occurrences.order_by('due_date').first()
+        cancel_scheduled(occurrence)
+        delete_scheduled(occurrence, self.user)
+        generate_fixed_occurrences(series, self.user)
+        self.assertEqual(series.occurrences.count(), 3)
+        occurrence.refresh_from_db()
+        self.assertIsNotNone(occurrence.deleted_at)
 
         received = create_single_scheduled(
             self.business, self.user, 'Recebida', Decimal('100.00'), self.today
         )
         receive_scheduled(received, self.user, Revenue.METHOD_PIX)
         with self.assertRaises(ValidationError):
-            delete_scheduled(received)
+            delete_scheduled(received, self.user)
+
+
+    def test_delete_cancelled_received_occurrence_preserves_audit(self):
+        series = self.fixed_series()
+        occurrence = series.occurrences.order_by('due_date').first()
+        revenue = receive_scheduled(occurrence, self.user, Revenue.METHOD_PIX, received_date=self.today)
+        cancel_revenue(revenue, self.user)
+        delete_revenue(revenue, self.user)
+        occurrence.refresh_from_db()
+        revenue.refresh_from_db()
+        self.assertEqual(occurrence.status, ScheduledRevenue.STATUS_CANCELLED)
+        self.assertIsNotNone(occurrence.deleted_at)
+        self.assertEqual(occurrence.deleted_by, self.user)
+        self.assertIsNotNone(revenue.deleted_at)
+        self.assertEqual(revenue.deleted_by, self.user)
+        self.assertEqual(self.month_totals()['net'], Decimal('0.00'))
+        generate_fixed_occurrences(series, self.user)
+        self.assertEqual(series.occurrences.count(), 3)
 
 
 class ScheduledViewTests(ScheduledBase):
@@ -245,29 +273,19 @@ class ScheduledViewTests(ScheduledBase):
             'machine': '', 'gross_amount': amount,
         }
 
-    def test_create_single_and_fixed_via_form(self):
-        url = reverse('revenues:scheduled_create')
-        response = self.client.post(url, {
+    def test_legacy_create_redirects_without_creating_records(self):
+        response = self.client.post(reverse('revenues:scheduled_create'), {
             'mode': 'single', 'description': 'Avulsa', 'amount': '100.00',
             'due_date': self.today.isoformat(),
         })
-        self.assertRedirects(response, reverse('revenues:scheduled_list'))
-        self.assertEqual(ScheduledRevenue.objects.filter(series__isnull=True).count(), 1)
+        self.assertRedirects(response, reverse('revenues:dashboard'))
+        self.assertFalse(ScheduledRevenue.objects.exists())
 
-        response = self.client.post(url, {
-            'mode': 'fixed', 'description': 'Fixa', 'amount': '200.00',
-            'due_date': self.today.isoformat(), 'day_of_month': str(self.today.day),
+    def test_recurring_requires_pending_status(self):
+        self.client.post(reverse('revenues:revenue_create'), {
+            'repeat': 'fixed', 'description': 'Fixa', 'gross_amount': '200.00',
+            'date': self.today.isoformat(), 'method': 'pix', 'receipt_state': 'received',
         })
-        self.assertRedirects(response, reverse('revenues:scheduled_list'))
-        self.assertEqual(RevenueSeries.objects.count(), 1)
-        self.assertEqual(self.month_totals()['net'], Decimal('0.00'))
-
-    def test_fixed_mode_requires_day_of_month(self):
-        response = self.client.post(reverse('revenues:scheduled_create'), {
-            'mode': 'fixed', 'description': 'Fixa', 'amount': '200.00',
-            'due_date': self.today.isoformat(),
-        })
-        self.assertEqual(response.status_code, 200)
         self.assertEqual(RevenueSeries.objects.count(), 0)
 
     def test_list_view_renders_and_generates_occurrences(self):
@@ -277,16 +295,19 @@ class ScheduledViewTests(ScheduledBase):
         self.assertContains(response, 'Aluguel do ponto')
         self.assertContains(response, 'não entram nos totais')
 
-    def test_receive_view_creates_revenue(self):
+    def test_legacy_receive_records_payment_details_before_day_confirmation(self):
         scheduled = self.fixed_series().occurrences.order_by('due_date').first()
         url = reverse('revenues:scheduled_receive', args=[scheduled.pk])
         self.assertEqual(self.client.get(url).status_code, 200)
         response = self.client.post(url, self._receive_data())
-        self.assertRedirects(response, reverse('revenues:scheduled_list'))
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(Revenue.objects.count(), 0)
+        scheduled.refresh_from_db()
+        self.assertEqual(scheduled.status, ScheduledRevenue.STATUS_PENDING)
+        self.client.post(reverse('revenues:receive_day'), {'date': scheduled.due_date.isoformat()})
         self.assertEqual(Revenue.objects.count(), 1)
         self.assertEqual(self.month_totals()['net'], Decimal('800.00'))
-        # Segundo envio é rejeitado: não duplica a receita.
-        self.client.post(url, self._receive_data())
+        self.client.post(reverse('revenues:receive_day'), {'date': scheduled.due_date.isoformat()})
         self.assertEqual(Revenue.objects.count(), 1)
 
     def test_other_business_cannot_access_scheduled(self):
@@ -338,8 +359,58 @@ class ScheduledViewTests(ScheduledBase):
         self.assertEqual(scheduled.status, ScheduledRevenue.STATUS_PENDING)
 
         response = self.client.post(receive_url, self._receive_data('100.00'))
-        self.assertRedirects(response, reverse('revenues:scheduled_list'))
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(Revenue.objects.count(), 0)
+        self.client.post(reverse('revenues:receive_day'), {'date': self.today.isoformat()})
         self.assertEqual(Revenue.objects.count(), 1)
+
+    def test_cancelled_occurrence_can_be_deleted_from_dashboard(self):
+        series = self.fixed_series()
+        occurrence = series.occurrences.order_by('due_date').first()
+        cancel_scheduled(occurrence)
+        dashboard = reverse('revenues:dashboard')
+        params = {'year': occurrence.due_date.year, 'month': occurrence.due_date.month}
+        response = self.client.get(dashboard, params)
+        url = reverse('revenues:scheduled_delete', args=[occurrence.pk])
+        self.assertContains(response, url)
+        response = self.client.post(url, {'inline': '1', **params})
+        self.assertEqual(response.status_code, 302)
+        occurrence.refresh_from_db()
+        self.assertEqual(occurrence.deleted_by, self.user)
+        self.assertIsNotNone(occurrence.deleted_at)
+        response = self.client.get(dashboard, params)
+        self.assertNotContains(response, url)
+        self.assertEqual(series.occurrences.count(), 3)
+
+    def test_other_business_cannot_delete_cancelled_occurrence(self):
+        occurrence = self.fixed_series().occurrences.first()
+        cancel_scheduled(occurrence)
+        other = Business.objects.create(name='Outra')
+        other_user = User.objects.create_user(username='outra-empresa', password='senha12345')
+        BusinessOwner.objects.create(user=other_user, business=other)
+        self.client.force_login(other_user)
+        response = self.client.post(reverse('revenues:scheduled_delete', args=[occurrence.pk]))
+        self.assertEqual(response.status_code, 404)
+        occurrence.refresh_from_db()
+        self.assertIsNone(occurrence.deleted_at)
+
+    def test_delete_cancelled_occurrence_requires_csrf_and_manager(self):
+        occurrence = self.fixed_series().occurrences.first()
+        cancel_scheduled(occurrence)
+        url = reverse('revenues:scheduled_delete', args=[occurrence.pk])
+
+        from django.test import Client
+        csrf_client = Client(enforce_csrf_checks=True)
+        csrf_client.force_login(self.user)
+        self.assertEqual(csrf_client.post(url).status_code, 403)
+
+        operator = User.objects.create_user(username='operador-exclusao', password='senha12345')
+        BusinessOwner.objects.create(user=operator, business=self.business)
+        operator.groups.add(Group.objects.get_or_create(name=OPERATOR_GROUP_NAME)[0])
+        self.client.force_login(operator)
+        self.assertEqual(self.client.post(url).status_code, 403)
+        occurrence.refresh_from_db()
+        self.assertIsNone(occurrence.deleted_at)
 
     def test_csrf_is_enforced_on_receive(self):
         from django.test import Client

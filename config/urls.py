@@ -21,5 +21,5 @@ urlpatterns = [
     path('clientes/', include('apps.customers.urls')),
     path('contas-a-pagar/', include('apps.payables.urls')),
     path('planejamento/', include('apps.planning.urls')),
-    path('assistente/', include('apps.ai_assistant.urls')),
+    path('projecao/', include('apps.projection.urls')),
 ]

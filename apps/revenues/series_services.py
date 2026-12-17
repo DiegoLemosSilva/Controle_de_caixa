@@ -19,8 +19,10 @@ from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.utils import timezone
 
+from apps.businesses.models import Business
+
 from .models import RevenueSeries, ScheduledRevenue
-from .services import cancel_revenue, create_revenue
+from .services import MAX_GROSS_AMOUNT, calculate_fee, cancel_revenue, create_revenue, payment_rate
 
 FIXED_GENERATION_MONTHS_AHEAD = 2
 WEEKLY_GENERATION_WEEKS_AHEAD = 8
@@ -45,13 +47,22 @@ def _to_amount(value):
         raise ValidationError('Informe um valor válido.')
     if not amount.is_finite() or amount <= 0:
         raise ValidationError('O valor deve ser maior que zero.')
+    if amount > MAX_GROSS_AMOUNT or amount.as_tuple().exponent < -2:
+        raise ValidationError('Informe um valor com até 10 dígitos inteiros e duas casas decimais.')
     return amount
+
+
+def _validate_net_amount(amount, rate):
+    if rate is not None and calculate_fee(amount, rate)[1] <= 0:
+        raise ValidationError('O valor líquido da receita deve ser maior que zero.')
 
 
 # --- Criação -----------------------------------------------------------
 
+@transaction.atomic
 def create_single_scheduled(business, user, description, amount, due_date):
     """Receita prevista avulsa (sem série)."""
+    Business.objects.select_for_update().get(pk=business.pk)
     amount = _to_amount(amount)
     if due_date is None:
         raise ValidationError('Informe a data prevista.')
@@ -69,12 +80,18 @@ def create_single_scheduled(business, user, description, amount, due_date):
 
 @transaction.atomic
 def create_series(business, user, kind, description, amount, start_date,
-                  day_of_month=None, weekday=None, total_installments=None):
+                  day_of_month=None, weekday=None, total_installments=None,
+                  method='', machine=None):
     """Cria a série e já gera as previsões iniciais."""
+    Business.objects.select_for_update().get(pk=business.pk)
     amount = _to_amount(amount)
+    rate = payment_rate(business, method, machine, amount) if method else None
     series = RevenueSeries(
         business=business,
         kind=kind,
+        method=method,
+        machine=machine,
+        fee_rate=rate,
         description=description,
         amount=amount,
         day_of_month=day_of_month,
@@ -100,6 +117,9 @@ def _generate_installments(series, user, start_date):
         ScheduledRevenue.objects.create(
             business=series.business,
             series=series,
+            method=series.method,
+            machine=series.machine,
+            fee_rate=series.fee_rate,
             description=f'{series.description} ({index}/{series.total_installments})',
             expected_amount=series.amount,
             due_date=due_date,
@@ -121,6 +141,7 @@ def _existing_dates(series):
 
 @transaction.atomic
 def generate_fixed_occurrences(series, user, start_date=None):
+    Business.objects.select_for_update().get(pk=series.business_id)
     series = RevenueSeries.objects.select_for_update().get(pk=series.pk)
     if series.kind != RevenueSeries.KIND_FIXED or not series.is_active:
         return []
@@ -139,6 +160,9 @@ def generate_fixed_occurrences(series, user, start_date=None):
             created.append(ScheduledRevenue.objects.create(
                 business=series.business,
                 series=series,
+                method=series.method,
+                machine=series.machine,
+                fee_rate=series.fee_rate,
                 description=series.description,
                 expected_amount=series.amount,
                 due_date=due_date,
@@ -152,6 +176,7 @@ def generate_fixed_occurrences(series, user, start_date=None):
 
 @transaction.atomic
 def generate_weekly_occurrences(series, user, start_date=None):
+    Business.objects.select_for_update().get(pk=series.business_id)
     series = RevenueSeries.objects.select_for_update().get(pk=series.pk)
     if series.kind != RevenueSeries.KIND_WEEKLY or not series.is_active:
         return []
@@ -168,6 +193,9 @@ def generate_weekly_occurrences(series, user, start_date=None):
             created.append(ScheduledRevenue.objects.create(
                 business=series.business,
                 series=series,
+                method=series.method,
+                machine=series.machine,
+                fee_rate=series.fee_rate,
                 description=series.description,
                 expected_amount=series.amount,
                 due_date=cursor,
@@ -199,27 +227,33 @@ def update_series_and_future_occurrences(series, description, amount):
     Altera o molde e as previsões futuras ainda pendentes e não alteradas
     manualmente. Previsões recebidas, canceladas ou editadas à mão ficam intactas.
     """
+    Business.objects.select_for_update().get(pk=series.business_id)
     series = RevenueSeries.objects.select_for_update().get(pk=series.pk)
     if series.kind == RevenueSeries.KIND_INSTALLMENT:
         raise ValidationError(
             'Séries parceladas não podem ter valor ou descrição alterados em massa.'
         )
     amount = _to_amount(amount)
+    _validate_net_amount(amount, series.fee_rate)
+    future = series.occurrences.filter(
+        due_date__gte=timezone.localdate(),
+        detached_from_series=False,
+        status=ScheduledRevenue.STATUS_PENDING,
+    )
+    for rate in future.values_list('fee_rate', flat=True):
+        _validate_net_amount(amount, rate)
     series.description = description
     series.amount = amount
     series.full_clean()
     series.save(update_fields=['description', 'amount', 'updated_at'])
 
-    return series.occurrences.filter(
-        due_date__gte=timezone.localdate(),
-        detached_from_series=False,
-        status=ScheduledRevenue.STATUS_PENDING,
-    ).update(description=description, expected_amount=amount)
+    return future.update(description=description, expected_amount=amount)
 
 
 @transaction.atomic
 def cancel_future_occurrences(series):
     """Cancela as previsões futuras pendentes e pausa a geração da série."""
+    Business.objects.select_for_update().get(pk=series.business_id)
     series = RevenueSeries.objects.select_for_update().get(pk=series.pk)
     count = series.occurrences.filter(
         due_date__gte=timezone.localdate(),
@@ -231,18 +265,37 @@ def cancel_future_occurrences(series):
 
 
 def _lock_scheduled(scheduled):
-    return ScheduledRevenue.objects.select_for_update().select_related('revenue').get(
+    return ScheduledRevenue.objects.select_for_update().get(
         pk=scheduled.pk, business_id=scheduled.business_id
     )
 
 
 @transaction.atomic
+def set_scheduled_payment_details(scheduled, method, machine):
+    """Completa uma previsão antiga sem confirmar o recebimento."""
+    Business.objects.select_for_update().get(pk=scheduled.business_id)
+    scheduled = _lock_scheduled(scheduled)
+    if scheduled.status != ScheduledRevenue.STATUS_PENDING:
+        raise ValidationError('Apenas receitas pendentes podem ser alteradas.')
+    if scheduled.method:
+        raise ValidationError('Esta previsão já tem forma de recebimento.')
+    rate = payment_rate(scheduled.business, method, machine, scheduled.expected_amount)
+    scheduled.method = method
+    scheduled.machine = machine
+    scheduled.fee_rate = rate
+    scheduled.save(update_fields=['method', 'machine', 'fee_rate', 'updated_at'])
+    return scheduled
+
+
+@transaction.atomic
 def update_scheduled(scheduled, description, amount, due_date):
     """Edita uma previsão pendente. Se divergir do molde, ela se desvincula da série."""
+    Business.objects.select_for_update().get(pk=scheduled.business_id)
     scheduled = _lock_scheduled(scheduled)
     if scheduled.status != ScheduledRevenue.STATUS_PENDING:
         raise ValidationError('Apenas receitas previstas pendentes podem ser editadas.')
     amount = _to_amount(amount)
+    _validate_net_amount(amount, scheduled.fee_rate)
     if due_date is None:
         raise ValidationError('Informe a data prevista.')
 
@@ -264,6 +317,7 @@ def update_scheduled(scheduled, description, amount, due_date):
 @transaction.atomic
 def cancel_scheduled(scheduled):
     """Cancela uma previsão pendente (a data continua ocupada: não é recriada)."""
+    Business.objects.select_for_update().get(pk=scheduled.business_id)
     scheduled = _lock_scheduled(scheduled)
     if scheduled.status != ScheduledRevenue.STATUS_PENDING:
         raise ValidationError('Apenas receitas previstas pendentes podem ser canceladas.')
@@ -273,17 +327,19 @@ def cancel_scheduled(scheduled):
 
 
 @transaction.atomic
-def delete_scheduled(scheduled):
-    """
-    Exclui uma previsão avulsa (sem série) que não foi recebida. Previsões de
-    série devem ser canceladas, para a data não ser gerada novamente.
-    """
+def delete_scheduled(scheduled, user):
+    """Oculta uma previsão cancelada sem liberar sua data para recriação."""
+    Business.objects.select_for_update().get(pk=scheduled.business_id)
     scheduled = _lock_scheduled(scheduled)
-    if scheduled.status == ScheduledRevenue.STATUS_RECEIVED:
-        raise ValidationError('Desfaça o recebimento antes de excluir a previsão.')
-    if scheduled.series_id:
-        raise ValidationError('Previsões de uma série devem ser canceladas, não excluídas.')
-    scheduled.delete()
+    if scheduled.status != ScheduledRevenue.STATUS_CANCELLED or scheduled.deleted_at:
+        raise ValidationError('Somente previsões canceladas e não excluídas podem ser excluídas.')
+    now = timezone.now()
+    if scheduled.revenue_id:
+        from .services import delete_revenue
+        delete_revenue(scheduled.revenue, user)
+    scheduled.deleted_at = now
+    scheduled.deleted_by = user
+    scheduled.save(update_fields=['deleted_at', 'deleted_by', 'updated_at'])
 
 
 @transaction.atomic
@@ -293,6 +349,7 @@ def receive_scheduled(scheduled, user, method, received_date=None, machine=None,
     Confirma o recebimento: cria a Revenue real (forma de recebimento e taxa
     da época, via `create_revenue`) e marca a previsão como recebida.
     """
+    Business.objects.select_for_update().get(pk=scheduled.business_id)
     scheduled = _lock_scheduled(scheduled)
     if scheduled.status != ScheduledRevenue.STATUS_PENDING:
         raise ValidationError('Esta receita prevista não está pendente.')
@@ -319,6 +376,7 @@ def undo_received(scheduled, user):
     Desfaz o recebimento: cancela a Revenue real (histórico preservado, sem
     entrar nos totais) e devolve a previsão para "Prevista".
     """
+    Business.objects.select_for_update().get(pk=scheduled.business_id)
     scheduled = _lock_scheduled(scheduled)
     if scheduled.status != ScheduledRevenue.STATUS_RECEIVED:
         raise ValidationError('Esta receita prevista não está marcada como recebida.')

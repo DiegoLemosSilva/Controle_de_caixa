@@ -13,7 +13,6 @@ class Migration(migrations.Migration):
         ('core', '0001_tenant_foreign_keys'),
         ('planning', '0002_alter_financialplan_indicator'),
         ('payables', '0001_initial'),
-        ('ai_assistant', '0001_initial'),
     ]
 
     operations = [migrations.RunPython(migrations.RunPython.noop, migrations.RunPython.noop)]

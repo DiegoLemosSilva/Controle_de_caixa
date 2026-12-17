@@ -143,6 +143,16 @@ class Revenue(TimestampedModel):
         decimal_places=MONEY_DECIMAL_PLACES,
     )
     description = models.CharField('Observação', max_length=255, blank=True)
+    is_received = models.BooleanField('Recebida', default=True)
+    received_at = models.DateTimeField('Confirmada em', null=True, blank=True)
+    received_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        verbose_name='Confirmada por',
+        on_delete=models.PROTECT,
+        related_name='revenues_confirmed',
+        null=True,
+        blank=True,
+    )
     status = models.CharField(
         'Situação', max_length=20, choices=STATUS_CHOICES, default=STATUS_ACTIVE
     )
@@ -160,6 +170,11 @@ class Revenue(TimestampedModel):
         related_name='revenues_cancelled',
         null=True,
         blank=True,
+    )
+    deleted_at = models.DateTimeField('Excluída em', null=True, blank=True)
+    deleted_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, verbose_name='Excluída por', on_delete=models.PROTECT,
+        related_name='revenues_deleted', null=True, blank=True,
     )
 
     class Meta:
@@ -222,6 +237,9 @@ class RevenueSeries(TimestampedModel):
         related_name='revenue_series',
     )
     kind = models.CharField('Tipo', max_length=20, choices=KIND_CHOICES)
+    method = models.CharField('Forma de recebimento', max_length=20, choices=Revenue.METHOD_CHOICES, blank=True)
+    machine = models.ForeignKey(CardMachine, on_delete=models.PROTECT, null=True, blank=True, related_name='revenue_series')
+    fee_rate = models.DecimalField('Taxa aplicada (%)', max_digits=RATE_MAX_DIGITS, decimal_places=RATE_DECIMAL_PLACES, null=True, blank=True)
     description = models.CharField('Descrição', max_length=255)
     amount = models.DecimalField(
         'Valor de cada ocorrência',
@@ -300,6 +318,9 @@ class ScheduledRevenue(TimestampedModel):
         related_name='occurrences',
     )
     description = models.CharField('Descrição', max_length=255)
+    method = models.CharField('Forma de recebimento', max_length=20, choices=Revenue.METHOD_CHOICES, blank=True)
+    machine = models.ForeignKey(CardMachine, on_delete=models.PROTECT, null=True, blank=True, related_name='scheduled_revenues')
+    fee_rate = models.DecimalField('Taxa aplicada (%)', max_digits=RATE_MAX_DIGITS, decimal_places=RATE_DECIMAL_PLACES, null=True, blank=True)
     expected_amount = models.DecimalField(
         'Valor previsto',
         max_digits=MONEY_MAX_DIGITS,
@@ -323,6 +344,11 @@ class ScheduledRevenue(TimestampedModel):
         related_name='scheduled_origin',
     )
     received_at = models.DateTimeField('Recebida em', null=True, blank=True)
+    deleted_at = models.DateTimeField('Excluída em', null=True, blank=True)
+    deleted_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, verbose_name='Excluída por', on_delete=models.PROTECT,
+        related_name='scheduled_revenues_deleted', null=True, blank=True,
+    )
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         verbose_name='Registrada por',

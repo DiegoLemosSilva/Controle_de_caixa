@@ -1,155 +1,486 @@
 {% extends "base.html" %}
-{% load static %}
+{% load static l10n %}
 
 {% block title %}Receitas - Controle de Caixa{% endblock %}
 
+{% block extra_head %}<link rel="stylesheet" href="{% static 'css/revenues/dashboard.css' %}?v=6">{% endblock %}
+
 {% block content %}
-<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
-    <h1 class="h3 mb-0">Receitas</h1>
-    <div class="d-flex gap-2">
-        <a href="{% url 'revenues:scheduled_list' %}" class="btn btn-outline-primary btn-sm">A receber</a>
-        {% if not is_operator %}
-        <a href="{% url 'revenues:machine_list' %}" class="btn btn-outline-secondary btn-sm">Maquininhas</a>
-        {% endif %}
+<div class="revenue-dashboard">
+
+{# ——— Título ——— #}
+<div class="d-flex align-items-baseline justify-content-between mb-2">
+    <h1 class="h4 mb-0 fw-bold">Receitas</h1>
+</div>
+
+{# ——— Navegação de mês ——— #}
+<nav class="rv-month-nav" aria-label="Navegação de mês">
+    <a class="rv-month-nav__btn" href="?year={{ previous_year }}&month={{ previous_month }}" aria-label="Mês anterior">&#8249;</a>
+    <span class="rv-month-nav__label">{{ month_label }} de {{ year }}</span>
+    <a class="rv-month-nav__btn" href="?year={{ next_year }}&month={{ next_month }}" aria-label="Próximo mês">&#8250;</a>
+</nav>
+
+{# ——— Layout de duas colunas no desktop ——— #}
+<div class="rv-desktop-grid">
+<div class="rv-desktop-left">
+
+{# ——— Resumo principal ——— #}
+<div class="rv-summary" role="region" aria-label="Resumo do mês">
+    <div class="rv-summary__label">Líquido recebido no mês</div>
+    <div class="rv-summary__value rv-num">R$ {{ month_totals.net|floatformat:2 }}</div>
+    <div class="rv-summary__meta">
+        <span>Bruto R$ {{ month_totals.gross|floatformat:2 }}</span>
+        <span>Taxas &#8722; R$ {{ month_totals.fee|floatformat:2 }}</span>
     </div>
 </div>
 
-<div class="d-flex justify-content-between align-items-center mb-3">
-    <a class="btn btn-outline-secondary btn-sm" href="?year={{ previous_year }}&month={{ previous_month }}">&laquo; Anterior</a>
-    <h2 class="h5 mb-0">{{ month_label }} de {{ year }}</h2>
-    <a class="btn btn-outline-secondary btn-sm" href="?year={{ next_year }}&month={{ next_month }}">Próximo &raquo;</a>
-</div>
+{# ——— Saldo do mês (recebido + a receber − gastos) — somente gestor ——— #}
+{% if not is_operator %}
+<section class="rv-balance {% if balance_summary.balance < 0 %}rv-balance--negative{% else %}rv-balance--positive{% endif %}" aria-label="Saldo do mês">
+    <div class="rv-balance__label">Saldo do mês <small>(recebido + a receber &minus; gastos)</small></div>
+    <div class="rv-balance__value rv-num">{% if balance_summary.balance < 0 %}&minus; {% endif %}R$ {{ balance_summary.balance|floatformat:2|cut:"-" }}</div>
+    <dl class="rv-balance__details">
+        <div><dt>Recebido (líq.)</dt><dd class="rv-num">R$ {{ balance_summary.received.net|floatformat:2 }}</dd></div>
+        <div><dt>A receber (líq.)</dt><dd class="rv-num">R$ {{ balance_summary.pending.net|floatformat:2 }}</dd></div>
+        <div><dt>Gastos</dt><dd class="rv-num">R$ {{ balance_summary.expenses_total|floatformat:2 }}</dd></div>
+    </dl>
+    <div class="rv-balance__note">Pagos R$ {{ balance_summary.expenses_paid|floatformat:2 }} &middot; A pagar R$ {{ balance_summary.expenses_pending|floatformat:2 }}. O saldo inclui valores ainda não recebidos.</div>
+</section>
+{% endif %}
 
-<div class="row g-3 mb-4">
-    <div class="col-12 col-md-4">
-        <div class="card"><div class="card-body">
-            <div class="text-muted small">Bruto do mês</div>
-            <div class="h4 mb-0">R$ {{ month_totals.gross|floatformat:2 }}</div>
-        </div></div>
-    </div>
-    <div class="col-12 col-md-4">
-        <div class="card"><div class="card-body">
-            <div class="text-muted small">Taxas do mês</div>
-            <div class="h4 mb-0 text-danger">R$ {{ month_totals.fee|floatformat:2 }}</div>
-        </div></div>
-    </div>
-    <div class="col-12 col-md-4">
-        <div class="card"><div class="card-body">
-            <div class="text-muted small">Líquido do mês</div>
-            <div class="h4 mb-0 text-success">R$ {{ month_totals.net|floatformat:2 }}</div>
-        </div></div>
-    </div>
+{# ——— Chip de pendente ——— #}
+{% if pending_total %}
+<div class="mb-3">
+    <span class="rv-chip rv-chip--pending">&#9679; A receber: R$ {{ pending_total|floatformat:2 }}</span>
+    <div class="text-muted mt-1 small">Valores pendentes não entram nos totais recebidos.</div>
 </div>
+{% endif %}
 
-<div class="card mb-4">
+{# ——— Atrasos ——— #}
+{% if overdue_revenues or overdue_scheduled %}
+<details class="rv-overdue-panel">
+    <summary>&#9888; {{ overdue_revenues|length|add:overdue_scheduled|length }} lançamento{{ overdue_revenues|length|add:overdue_scheduled|length|pluralize }} atrasado{{ overdue_revenues|length|add:overdue_scheduled|length|pluralize }} de outros meses</summary>
+    <div class="rv-overdue-panel__body">
+        <ul class="list-unstyled mb-0">
+            {% for item in overdue_revenues %}
+            <li>{{ item.description|default:item.get_method_display }} &mdash; {{ item.date|date:"d/m/Y" }} &mdash; R$ {{ item.gross_amount|floatformat:2 }}
+                <a href="?year={{ item.date.year }}&month={{ item.date.month }}" class="ms-1">Ver mês</a></li>
+            {% endfor %}
+            {% for item in overdue_scheduled %}
+            <li>{{ item.description }} &mdash; {{ item.due_date|date:"d/m/Y" }} &mdash; R$ {{ item.expected_amount|floatformat:2 }}
+                <a href="?year={{ item.due_date.year }}&month={{ item.due_date.month }}" class="ms-1">Ver mês</a></li>
+            {% endfor %}
+        </ul>
+    </div>
+</details>
+{% endif %}
+
+{# ——— Formulário de lançamento ——— #}
+<div class="card rv-launch-card mb-3">
     <div class="card-header">Lançar receita</div>
     <div class="card-body">
-        <form method="post" action="{% url 'revenues:revenue_create' %}" id="revenue-form">
+        <form method="post" action="{% url 'revenues:revenue_create' %}" id="revenue-form" novalidate>
             {% csrf_token %}
-            <div class="row g-3">
-                <div class="col-12 col-md-3">
-                    <label class="form-label" for="{{ form.date.id_for_label }}">{{ form.date.label }}</label>
-                    {{ form.date }}
+            {% if form.errors %}
+            <div class="alert alert-danger alert-sm py-2 px-3 mb-3" role="alert">
+                <strong class="d-block mb-1">Revise os dados:</strong>
+                <ul class="mb-0 ps-3">
+                    {% for error in form.non_field_errors %}<li>{{ error }}</li>{% endfor %}
+                    {% for field in form %}{% for error in field.errors %}<li>{{ field.label }}: {{ error }}</li>{% endfor %}{% endfor %}
+                </ul>
+            </div>
+            {% endif %}
+
+            {# Data — primeiro campo do lançamento #}
+            <div class="mb-3">
+                <label class="form-label small fw-semibold text-muted" for="{{ form.date.id_for_label }}">{{ form.date.label }}</label>
+                {{ form.date }}
+            </div>
+
+            {# Situação — toggle visual #}
+            <div class="mb-3">
+                <div class="rv-method-group" role="group" aria-label="Situação">
+                    <button type="button" class="rv-method-btn rv-method-btn--active" data-state="received" data-label="Recebida">&#10003; Recebida</button>
+                    <button type="button" class="rv-method-btn" data-state="pending" data-label="A receber">&#9711; A receber</button>
                 </div>
-                <div class="col-12 col-md-3">
-                    <label class="form-label" for="{{ form.method.id_for_label }}">{{ form.method.label }}</label>
-                    {{ form.method }}
+                {{ form.receipt_state }}
+            </div>
+
+            {# Forma de recebimento — botões visuais #}
+            <div class="mb-3">
+                <label class="form-label small fw-semibold text-muted">Forma de recebimento</label>
+                <div class="rv-method-group" id="method-group" role="group" aria-label="Forma de recebimento">
+                    <button type="button" class="rv-method-btn rv-method-btn--active" data-method="dinheiro">&#128181; Dinheiro</button>
+                    <button type="button" class="rv-method-btn" data-method="pix">&#9889; Pix</button>
+                    <button type="button" class="rv-method-btn" data-method="debito">&#128179; Débito</button>
+                    <button type="button" class="rv-method-btn" data-method="credito">&#128180; Crédito</button>
                 </div>
-                <div class="col-12 col-md-3" id="machine-group">
-                    <label class="form-label" for="{{ form.machine.id_for_label }}">{{ form.machine.label }}</label>
-                    {{ form.machine }}
-                    {% if not has_machines %}
-                    <div class="form-text">Cadastre uma maquininha para lançar cartão.</div>
+                {{ form.method }}
+            </div>
+
+            {# Maquininha — só para cartão #}
+            <div class="mb-3" id="machine-group">
+                <label class="form-label small fw-semibold text-muted" for="{{ form.machine.id_for_label }}">{{ form.machine.label }}</label>
+                {{ form.machine }}
+                {% if not has_machines %}
+                <div class="form-text">Cadastre uma maquininha para lançar cartão.</div>
+                {% endif %}
+            </div>
+
+            {# Valor — grande e numérico #}
+            <div class="mb-2">
+                <label class="form-label small fw-semibold text-muted" for="{{ form.gross_amount.id_for_label }}">Valor bruto (R$)</label>
+                <input class="form-control rv-amount-input"
+                    type="number"
+                    id="{{ form.gross_amount.id_for_label }}"
+                    name="gross_amount"
+                    step="0.01"
+                    min="0.01"
+                    inputmode="decimal"
+                    autocomplete="off"
+                    placeholder="0,00"
+                    {% if form.gross_amount.value %}value="{{ form.gross_amount.value|unlocalize }}"{% endif %}>
+            </div>
+            <p class="text-muted mb-3" id="revenue-preview" aria-live="polite"></p>
+
+            {# Mais opções — observação e repetição #}
+            <details class="rv-more-options mb-3">
+                <summary>&#8942; Mais opções</summary>
+                <div class="pt-2">
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold text-muted" for="{{ form.description.id_for_label }}">{{ form.description.label }}</label>
+                        {{ form.description }}
+                    </div>
+                    {% if not is_operator %}
+                    <div class="mb-3" id="repeat-group">
+                        <label class="form-label small fw-semibold text-muted" for="{{ form.repeat.id_for_label }}">{{ form.repeat.label }}</label>
+                        {{ form.repeat }}
+                    </div>
+                    <div class="mb-3" id="installments-group">
+                        <label class="form-label small fw-semibold text-muted" for="{{ form.installments.id_for_label }}">{{ form.installments.label }}</label>
+                        {{ form.installments }}
+                    </div>
+                    <div class="form-text mb-2" id="repeat-help">Para repetir, informe uma observação. O valor de cada parcela será o valor informado.</div>
                     {% endif %}
                 </div>
-                <div class="col-12 col-md-3">
-                    <label class="form-label" for="{{ form.gross_amount.id_for_label }}">{{ form.gross_amount.label }}</label>
-                    {{ form.gross_amount }}
-                </div>
-                <div class="col-12 col-md-9">
-                    <label class="form-label" for="{{ form.description.id_for_label }}">{{ form.description.label }}</label>
-                    {{ form.description }}
-                </div>
-                <div class="col-12 col-md-3 d-flex align-items-end">
-                    <button type="submit" class="btn btn-primary w-100">Lançar</button>
-                </div>
-            </div>
-            <p class="mt-3 mb-0 text-muted" id="revenue-preview" aria-live="polite"></p>
+            </details>
+
+            <button type="submit" class="btn btn-primary w-100">Lançar</button>
         </form>
     </div>
 </div>
 
-<h2 class="h5">Por forma de recebimento</h2>
-<div class="table-responsive mb-4">
-    <table class="table table-sm align-middle">
-        <thead><tr><th>Forma</th><th class="text-end">Bruto</th><th class="text-end">Taxa</th><th class="text-end">Líquido</th></tr></thead>
-        <tbody>
-            {% for row in method_totals %}
-            <tr>
-                <td>{{ row.label }}</td>
-                <td class="text-end">R$ {{ row.gross|floatformat:2 }}</td>
-                <td class="text-end">R$ {{ row.fee|floatformat:2 }}</td>
-                <td class="text-end">R$ {{ row.net|floatformat:2 }}</td>
-            </tr>
-            {% endfor %}
-        </tbody>
-    </table>
-</div>
-
-<h2 class="h5">Lançamentos por dia</h2>
-{% for group in groups %}
-<div class="card mb-3">
-    <div class="card-header d-flex justify-content-between flex-wrap gap-2">
-        <strong>{{ group.date|date:"d/m/Y" }}</strong>
-        <span class="small">
-            Bruto R$ {{ group.totals.gross|floatformat:2 }} ·
-            Taxa R$ {{ group.totals.fee|floatformat:2 }} ·
-            <strong>Líquido R$ {{ group.totals.net|floatformat:2 }}</strong>
-        </span>
+{# ——— Gestão (maquininhas e recorrências) — somente gestor ——— #}
+{% if not is_operator %}
+<details class="rv-manage-panel mb-3">
+    <summary>&#9881; Maquininhas</summary>
+    <div class="rv-manage-panel__body">
+        <p class="text-muted small mb-2">Alterações nas taxas não modificam receitas já lançadas.</p>
+        {% for machine in all_machines %}
+        <details class="rv-manage-item">
+            <summary>{{ machine.name }} <span class="ms-auto badge {% if machine.is_active %}bg-success{% else %}bg-secondary{% endif %}">{% if machine.is_active %}Ativa{% else %}Inativa{% endif %}</span></summary>
+            <form method="post" action="{% url 'revenues:machine_update' machine.pk %}" class="rv-manage-form">
+                {% csrf_token %}
+                <input type="hidden" name="inline" value="1">
+                <input type="hidden" name="year" value="{{ year }}">
+                <input type="hidden" name="month" value="{{ month }}">
+                <div class="mb-2">
+                    <label class="form-label small" for="machine-name-{{ machine.pk }}">Nome</label>
+                    <input class="form-control form-control-sm" id="machine-name-{{ machine.pk }}" name="name" value="{{ machine.name }}" required maxlength="100">
+                </div>
+                <div class="row g-2 mb-2">
+                    <div class="col-6">
+                        <label class="form-label small" for="machine-debit-{{ machine.pk }}">Débito (%)</label>
+                        <input class="form-control form-control-sm" id="machine-debit-{{ machine.pk }}" type="number" name="debit_rate" min="0" max="100" step="0.01" value="{{ machine.debit_rate|unlocalize }}" required>
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label small" for="machine-credit-{{ machine.pk }}">Crédito (%)</label>
+                        <input class="form-control form-control-sm" id="machine-credit-{{ machine.pk }}" type="number" name="credit_rate" min="0" max="100" step="0.01" value="{{ machine.credit_rate|unlocalize }}" required>
+                    </div>
+                </div>
+                <div class="mb-2">
+                    <div class="form-check">
+                        <input class="form-check-input" type="checkbox" name="is_active" id="machine-active-{{ machine.pk }}" {% if machine.is_active %}checked{% endif %}>
+                        <label class="form-check-label small" for="machine-active-{{ machine.pk }}">Ativa</label>
+                    </div>
+                </div>
+                <button type="submit" class="btn btn-sm btn-primary">Salvar</button>
+            </form>
+        </details>
+        {% empty %}
+        <p class="text-muted small">Nenhuma maquininha cadastrada.</p>
+        {% endfor %}
+        <details class="rv-manage-item">
+            <summary>+ Adicionar maquininha</summary>
+            <form method="post" action="{% url 'revenues:machine_create' %}" class="rv-manage-form">
+                {% csrf_token %}
+                <input type="hidden" name="inline" value="1">
+                <input type="hidden" name="year" value="{{ year }}">
+                <input type="hidden" name="month" value="{{ month }}">
+                {{ machine_form.as_p }}
+                <button type="submit" class="btn btn-sm btn-primary">Cadastrar</button>
+            </form>
+        </details>
     </div>
-    <div class="table-responsive">
-        <table class="table table-sm mb-0 align-middle">
-            <thead>
-                <tr>
-                    <th>Forma</th><th>Maquininha</th>
-                    <th class="text-end">Bruto</th><th class="text-end">Taxa</th>
-                    <th class="text-end">Líquido</th><th>Situação</th><th></th>
-                </tr>
-            </thead>
+</details>
+
+<details class="rv-manage-panel mb-3">
+    <summary>&#8635; Recorrências</summary>
+    <div class="rv-manage-panel__body">
+        <p class="text-muted small mb-2">Alterações afetam apenas previsões futuras pendentes não editadas individualmente.</p>
+        {% for series in series_list %}
+        <details class="rv-manage-item">
+            <summary>{{ series.description }} <span class="text-muted small ms-1">{{ series.get_kind_display }}</span> <span class="ms-auto badge {% if series.is_active %}bg-success{% else %}bg-secondary{% endif %}">{% if series.is_active %}Ativa{% else %}Pausada{% endif %}</span></summary>
+            {% if series.kind != 'installment' %}
+            <form method="post" action="{% url 'revenues:scheduled_series_update' series.pk %}" class="rv-manage-form">
+                {% csrf_token %}
+                <input type="hidden" name="inline" value="1">
+                <input type="hidden" name="year" value="{{ year }}">
+                <input type="hidden" name="month" value="{{ month }}">
+                <div class="mb-2">
+                    <label class="form-label small" for="series-description-{{ series.pk }}">Descrição</label>
+                    <input class="form-control form-control-sm" id="series-description-{{ series.pk }}" name="description" value="{{ series.description }}" maxlength="255" required>
+                </div>
+                <div class="mb-2">
+                    <label class="form-label small" for="series-amount-{{ series.pk }}">Valor por ocorrência</label>
+                    <input class="form-control form-control-sm" id="series-amount-{{ series.pk }}" name="amount" type="number" value="{{ series.amount|unlocalize }}" min="0.01" step="0.01" required>
+                </div>
+                <button type="submit" class="btn btn-sm btn-primary">Salvar série</button>
+            </form>
+            {% else %}
+            <p class="text-muted small mt-1">Parcelas são alteradas individualmente.</p>
+            {% endif %}
+            {% if series.is_active %}
+            <form method="post" action="{% url 'revenues:scheduled_series_cancel' series.pk %}" class="js-confirm-series mt-1">
+                {% csrf_token %}
+                <input type="hidden" name="inline" value="1">
+                <input type="hidden" name="year" value="{{ year }}">
+                <input type="hidden" name="month" value="{{ month }}">
+                <button type="submit" class="btn btn-sm btn-outline-danger">Cancelar previsões futuras e pausar</button>
+            </form>
+            {% endif %}
+        </details>
+        {% empty %}
+        <p class="text-muted small">Nenhuma recorrência cadastrada.</p>
+        {% endfor %}
+    </div>
+</details>
+{% endif %}
+
+</div>{# /rv-desktop-left #}
+
+{# ——— Coluna direita (lançamentos) ——— #}
+<div>
+
+{# ——— Resumo por forma de recebimento ——— #}
+<details class="rv-method-summary mb-3">
+    <summary>Por forma de recebimento</summary>
+    <div class="p-3">
+        <table class="table table-sm mb-0">
+            <thead><tr><th>Forma</th><th class="text-end">Bruto</th><th class="text-end">Taxa</th><th class="text-end rv-num">Líquido</th></tr></thead>
             <tbody>
-                {% for revenue in group.revenues %}
-                <tr {% if revenue.is_cancelled %}class="text-muted text-decoration-line-through"{% endif %}>
-                    <td>{{ revenue.get_method_display }}{% if revenue.description %}<div class="small text-muted">{{ revenue.description }}</div>{% endif %}</td>
-                    <td>{{ revenue.machine.name|default:"—" }}</td>
-                    <td class="text-end">R$ {{ revenue.gross_amount|floatformat:2 }}</td>
-                    <td class="text-end">R$ {{ revenue.fee_amount|floatformat:2 }}{% if revenue.is_card %} ({{ revenue.fee_rate|floatformat:2 }}%){% endif %}</td>
-                    <td class="text-end">R$ {{ revenue.net_amount|floatformat:2 }}</td>
-                    <td>{% if revenue.is_cancelled %}<span class="badge bg-secondary">Cancelada</span>{% else %}<span class="badge bg-success">Ativa</span>{% endif %}</td>
-                    <td class="text-end">
-                        {% if not revenue.is_cancelled and not is_operator %}
-                        <form method="post" action="{% url 'revenues:revenue_cancel' revenue.pk %}" class="js-confirm-cancel">
-                            {% csrf_token %}
-                            <button type="submit" class="btn btn-sm btn-outline-danger">Cancelar</button>
-                        </form>
-                        {% elif revenue.is_cancelled and not is_operator %}
-                        <form method="post" action="{% url 'revenues:revenue_delete' revenue.pk %}" class="js-confirm-delete">
-                            {% csrf_token %}
-                            <button type="submit" class="btn btn-sm btn-danger">Excluir</button>
-                        </form>
-                        {% endif %}
-                    </td>
+                {% for row in method_totals %}
+                <tr>
+                    <td>{{ row.label }}</td>
+                    <td class="text-end rv-num">R$ {{ row.gross|floatformat:2 }}</td>
+                    <td class="text-end rv-num">R$ {{ row.fee|floatformat:2 }}</td>
+                    <td class="text-end rv-num">R$ {{ row.net|floatformat:2 }}</td>
                 </tr>
                 {% endfor %}
             </tbody>
         </table>
     </div>
+</details>
+
+{# ——— Chips de filtro ——— #}
+<div class="rv-filter-bar" role="group" aria-label="Filtrar lançamentos">
+    <button type="button" class="rv-filter-chip rv-filter-chip--active" data-filter="all">Todos</button>
+    <button type="button" class="rv-filter-chip" data-filter="received">Recebidos</button>
+    <button type="button" class="rv-filter-chip" data-filter="pending">A receber</button>
+    <button type="button" class="rv-filter-chip" data-filter="cancelled">Cancelados</button>
 </div>
+
+{# ——— Lançamentos por dia ——— #}
+{% for group in groups %}
+<div class="mb-3" data-day-group="{{ group.date|date:'Y-m-d' }}">
+    <div class="rv-day-header">
+        <span class="rv-day-header__date">{{ group.date|date:"d/m/Y" }}</span>
+        <span class="rv-day-header__total">
+            Bruto R$ {{ group.totals.gross|floatformat:2 }} &middot;
+            Taxa R$ {{ group.totals.fee|floatformat:2 }} &middot;
+            <strong>Líq. R$ {{ group.totals.net|floatformat:2 }}</strong>
+        </span>
+        {% if group.has_pending %}
+        <form method="post" action="{% url 'revenues:receive_day' %}">
+            {% csrf_token %}
+            <input type="hidden" name="date" value="{{ group.date|date:'Y-m-d' }}">
+            <button type="submit" class="btn btn-success btn-sm rv-day-header__confirm">Confirmar receitas do dia</button>
+        </form>
+        {% endif %}
+    </div>
+    <div class="rv-entry-list">
+
+        {# — Receitas normais — #}
+        {% for revenue in group.revenues %}
+        <div class="rv-entry{% if revenue.is_cancelled %} rv-entry--cancelled{% endif %}"
+             data-status="{% if revenue.is_cancelled %}cancelled{% elif revenue.is_received %}received{% else %}pending{% endif %}">
+            <div class="rv-entry__icon rv-entry__icon--{% if revenue.method == 'dinheiro' %}cash{% elif revenue.method == 'pix' %}pix{% elif revenue.method == 'debito' %}debit{% else %}credit{% endif %}">
+                {% if revenue.method == 'dinheiro' %}&#128181;{% elif revenue.method == 'pix' %}&#9889;{% elif revenue.method == 'debito' %}&#128179;{% else %}&#128180;{% endif %}
+            </div>
+            <div class="rv-entry__body">
+                <div class="rv-entry__desc">{% if revenue.description %}{{ revenue.description }}{% else %}{{ revenue.get_method_display }}{% endif %}</div>
+                <div class="rv-entry__sub">{{ revenue.get_method_display }}{% if revenue.machine %} &middot; {{ revenue.machine.name }}{% endif %}{% if revenue.is_card %} &middot; taxa {{ revenue.fee_rate|floatformat:2 }}%{% endif %}</div>
+            </div>
+            <div class="rv-entry__right">
+                <div class="rv-entry__net rv-num">R$ {{ revenue.net_amount|floatformat:2 }}</div>
+                <div class="rv-entry__gross-fee rv-num">bruto R$ {{ revenue.gross_amount|floatformat:2 }}</div>
+                {% if revenue.is_cancelled %}<span class="rv-entry__badge rv-entry__badge--cancelled">Cancelada</span>
+                {% elif revenue.is_received %}<span class="rv-entry__badge rv-entry__badge--received">Recebida</span>
+                {% else %}<span class="rv-entry__badge rv-entry__badge--pending">A receber</span>{% endif %}
+            </div>
+            {# Ações #}
+            {% if not is_operator %}
+            <div class="rv-entry__actions">
+                {% if not revenue.is_cancelled %}
+                    <details class="rv-more-options">
+                        <summary>Editar</summary>
+                        <form method="post" action="{% url 'revenues:revenue_update' revenue.pk %}" class="pt-2">
+                            {% csrf_token %}
+                            <label class="form-label small" for="rev-date-{{ revenue.pk }}">Data</label>
+                            <input class="form-control form-control-sm mb-2" id="rev-date-{{ revenue.pk }}" name="date" type="date" value="{{ revenue.date|date:'Y-m-d' }}" required>
+                            <label class="form-label small" for="rev-method-{{ revenue.pk }}">Forma de recebimento</label>
+                            <select class="form-select form-select-sm mb-2" id="rev-method-{{ revenue.pk }}" name="method" required>
+                                <option value="dinheiro"{% if revenue.method == 'dinheiro' %} selected{% endif %}>Dinheiro</option>
+                                <option value="pix"{% if revenue.method == 'pix' %} selected{% endif %}>Pix</option>
+                                <option value="debito"{% if revenue.method == 'debito' %} selected{% endif %}>Cartão de débito</option>
+                                <option value="credito"{% if revenue.method == 'credito' %} selected{% endif %}>Cartão de crédito</option>
+                            </select>
+                            <label class="form-label small" for="rev-machine-{{ revenue.pk }}">Maquininha (somente cartão)</label>
+                            <select class="form-select form-select-sm mb-2" id="rev-machine-{{ revenue.pk }}" name="machine">
+                                <option value="">Nenhuma</option>
+                                {% for machine in all_machines %}{% if machine.is_active or machine.pk == revenue.machine_id %}<option value="{{ machine.pk }}"{% if machine.pk == revenue.machine_id %} selected{% endif %}>{{ machine.name }}</option>{% endif %}{% endfor %}
+                            </select>
+                            <label class="form-label small" for="rev-amount-{{ revenue.pk }}">Valor bruto (R$)</label>
+                            <input class="form-control form-control-sm mb-2" id="rev-amount-{{ revenue.pk }}" name="gross_amount" type="number" min="0.01" step="0.01" value="{{ revenue.gross_amount|unlocalize }}" required>
+                            <label class="form-label small" for="rev-desc-{{ revenue.pk }}">Observação</label>
+                            <input class="form-control form-control-sm mb-2" id="rev-desc-{{ revenue.pk }}" name="description" value="{{ revenue.description }}" maxlength="255">
+                            <p class="form-text small">Se mudar a forma ou a maquininha, vale a taxa atual da maquininha; senão, a taxa original é mantida.</p>
+                            <button type="submit" class="btn btn-sm btn-primary">Salvar</button>
+                        </form>
+                    </details>
+                    {% if revenue.scheduled_origin.status == 'received' %}
+                    <form method="post" action="{% url 'revenues:scheduled_undo' revenue.scheduled_origin.pk %}" class="js-confirm-undo">
+                        {% csrf_token %}
+                        <input type="hidden" name="inline" value="1">
+                        <input type="hidden" name="year" value="{{ year }}">
+                        <input type="hidden" name="month" value="{{ month }}">
+                        <button type="submit" class="btn btn-sm btn-outline-warning rv-entry__action-btn">Desfazer</button>
+                    </form>
+                    {% endif %}
+                    <form method="post" action="{% url 'revenues:revenue_cancel' revenue.pk %}" class="js-confirm-cancel">
+                        {% csrf_token %}
+                        <button type="submit" class="btn btn-sm btn-outline-danger rv-entry__action-btn">Cancelar</button>
+                    </form>
+                {% else %}
+                    <form method="post" action="{% url 'revenues:revenue_delete' revenue.pk %}" class="js-confirm-delete">
+                        {% csrf_token %}
+                        <button type="submit" class="btn btn-sm btn-danger rv-entry__action-btn">Excluir</button>
+                    </form>
+                {% endif %}
+            </div>
+            {% endif %}
+        </div>
+        {% endfor %}
+
+        {# — Previsões pendentes / canceladas — #}
+        {% for scheduled in group.legacy_pending %}
+        <div class="rv-entry{% if scheduled.status == 'cancelled' %} rv-entry--cancelled{% endif %}"
+             data-status="{% if scheduled.status == 'cancelled' %}cancelled{% else %}pending{% endif %}">
+            <div class="rv-entry__icon rv-entry__icon--pending">&#9711;</div>
+            <div class="rv-entry__body">
+                <div class="rv-entry__desc">{{ scheduled.description }}</div>
+                <div class="rv-entry__sub">{% if scheduled.method %}{{ scheduled.get_method_display }}{% else %}Pagamento não informado{% endif %}{% if scheduled.machine %} &middot; {{ scheduled.machine.name }}{% endif %}</div>
+            </div>
+            <div class="rv-entry__right">
+                <div class="rv-entry__net rv-num">R$ {{ scheduled.expected_amount|floatformat:2 }}</div>
+                {% if scheduled.status == 'cancelled' %}<span class="rv-entry__badge rv-entry__badge--cancelled">Cancelada</span>
+                {% else %}<span class="rv-entry__badge rv-entry__badge--pending">A receber</span>{% endif %}
+            </div>
+            {# Ações de previsão #}
+            {% if scheduled.status == 'pending' %}
+            <div class="rv-entry__actions">
+                {% if not scheduled.method %}
+                <details class="rv-more-options">
+                    <summary>Informar pagamento</summary>
+                    <form method="post" action="{% url 'revenues:scheduled_payment_details' scheduled.pk %}" class="pt-2">
+                        {% csrf_token %}
+                        <input type="hidden" name="inline" value="1">
+                        <input type="hidden" name="year" value="{{ year }}">
+                        <input type="hidden" name="month" value="{{ month }}">
+                        <select class="form-select form-select-sm mb-2" name="method" required>
+                            <option value="">Selecione</option>
+                            <option value="dinheiro">Dinheiro</option>
+                            <option value="pix">Pix</option>
+                            <option value="debito">Cartão de débito</option>
+                            <option value="credito">Cartão de crédito</option>
+                        </select>
+                        <select class="form-select form-select-sm mb-2" name="machine">
+                            <option value="">Nenhuma maquininha</option>
+                            {% for machine in all_machines %}{% if machine.is_active %}<option value="{{ machine.pk }}">{{ machine.name }}</option>{% endif %}{% endfor %}
+                        </select>
+                        <button type="submit" class="btn btn-sm btn-primary">Salvar</button>
+                    </form>
+                </details>
+                {% endif %}
+                {% if not is_operator %}
+                <details class="rv-more-options">
+                    <summary>Editar</summary>
+                    <form method="post" action="{% url 'revenues:scheduled_update' scheduled.pk %}" class="pt-2">
+                        {% csrf_token %}
+                        <input type="hidden" name="inline" value="1">
+                        <input type="hidden" name="year" value="{{ year }}">
+                        <input type="hidden" name="month" value="{{ month }}">
+                        <input class="form-control form-control-sm mb-2" name="description" value="{{ scheduled.description }}" maxlength="255" required placeholder="Descrição">
+                        <input class="form-control form-control-sm mb-2" name="amount" type="number" min="0.01" step="0.01" value="{{ scheduled.expected_amount|unlocalize }}" required placeholder="Valor">
+                        <input class="form-control form-control-sm mb-2" name="due_date" type="date" value="{{ scheduled.due_date|date:'Y-m-d' }}" required>
+                        <button type="submit" class="btn btn-sm btn-primary">Salvar</button>
+                    </form>
+                </details>
+                <form method="post" action="{% url 'revenues:scheduled_cancel' scheduled.pk %}" class="js-confirm-cancel">
+                    {% csrf_token %}
+                    <input type="hidden" name="inline" value="1">
+                    <input type="hidden" name="year" value="{{ year }}">
+                    <input type="hidden" name="month" value="{{ month }}">
+                    <button type="submit" class="btn btn-sm btn-outline-danger rv-entry__action-btn">Cancelar</button>
+                </form>
+                {% endif %}
+            </div>
+            {% elif scheduled.status == 'cancelled' and not is_operator %}
+            <div class="rv-entry__actions">
+                <form method="post" action="{% url 'revenues:scheduled_delete' scheduled.pk %}" class="js-confirm-delete">
+                    {% csrf_token %}
+                    <input type="hidden" name="inline" value="1">
+                    <input type="hidden" name="year" value="{{ year }}">
+                    <input type="hidden" name="month" value="{{ month }}">
+                    <button type="submit" class="btn btn-sm btn-danger rv-entry__action-btn">Excluir</button>
+                </form>
+            </div>
+            {% endif %}
+        </div>
+        {% endfor %}
+
+    </div>{# /rv-entry-list #}
+</div>{# /day-group #}
 {% empty %}
-<p class="text-muted">Nenhuma receita lançada neste mês.</p>
+<p class="text-muted text-center py-4">Nenhuma receita lançada neste mês.</p>
 {% endfor %}
+
+</div>{# /coluna direita #}
+</div>{# /rv-desktop-grid #}
+</div>{# /revenue-dashboard #}
 {% endblock %}
 
 {% block extra_scripts %}
 {{ machines_rates|json_script:"machines-rates" }}
-<script src="{% static 'js/revenues/revenue_form.js' %}" defer></script>
+<script src="{% static 'js/revenues/revenue_form.js' %}?v=2" defer></script>
 {% endblock %}

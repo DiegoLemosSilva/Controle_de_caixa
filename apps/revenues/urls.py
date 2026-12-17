@@ -7,12 +7,15 @@ app_name = 'revenues'
 urlpatterns = [
     path('', views.RevenueDashboardView.as_view(), name='dashboard'),
     path('lancar/', views.RevenueCreateView.as_view(), name='revenue_create'),
+    path('confirmar-dia/', views.RevenueReceiveDayView.as_view(), name='receive_day'),
+    path('<int:pk>/editar/', views.RevenueUpdateView.as_view(), name='revenue_update'),
     path('<int:pk>/cancelar/', views.RevenueCancelView.as_view(), name='revenue_cancel'),
     path('<int:pk>/excluir/', views.RevenueDeleteView.as_view(), name='revenue_delete'),
     path('a-receber/', views.ScheduledListView.as_view(), name='scheduled_list'),
-    path('a-receber/nova/', views.ScheduledCreateView.as_view(), name='scheduled_create'),
+    path('a-receber/nova/', views.ScheduledCreateRedirectView.as_view(), name='scheduled_create'),
     path('a-receber/<int:pk>/editar/', views.ScheduledUpdateView.as_view(), name='scheduled_update'),
-    path('a-receber/<int:pk>/receber/', views.ScheduledReceiveView.as_view(), name='scheduled_receive'),
+    path('a-receber/<int:pk>/pagamento/', views.ScheduledPaymentDetailsView.as_view(), name='scheduled_payment_details'),
+    path('a-receber/<int:pk>/receber/', views.ScheduledPaymentDetailsView.as_view(), name='scheduled_receive'),
     path(
         'a-receber/<int:pk>/desfazer/',
         views.ScheduledUndoReceiveView.as_view(),

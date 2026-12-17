@@ -1,0 +1,663 @@
+/* =====================================================
+   Tokens de design — Receitas
+   ===================================================== */
+.revenue-dashboard {
+    --rv-radius:       1rem;
+    --rv-radius-sm:    .6rem;
+    --rv-shadow:       0 2px 16px rgba(18, 38, 68, .08);
+    --rv-shadow-sm:    0 1px 6px  rgba(18, 38, 68, .06);
+    --rv-border:       #e1e9f2;
+    --rv-bg-card:      #ffffff;
+    --rv-bg-subtle:    #f4f7fb;
+    --rv-green:        #0a7c5e;
+    --rv-green-bg:     #ecfdf8;
+    --rv-green-muted:  #cef4e8;
+    --rv-amber:        #b35e00;
+    --rv-amber-bg:     #fff9ec;
+    --rv-amber-muted:  #fde8b4;
+    --rv-red:          #c0392b;
+    --rv-red-bg:       #fdf2f2;
+    --rv-grey-muted:   #8294a8;
+    --rv-text:         #1a2d44;
+    --rv-text-soft:    #526376;
+    --rv-tap:          44px;
+    color: var(--rv-text);
+    font-feature-settings: "tnum";
+}
+
+.revenue-dashboard .rv-num {
+    font-variant-numeric: tabular-nums;
+    letter-spacing: .01em;
+}
+
+/* =====================================================
+   Cards genéricos
+   ===================================================== */
+.revenue-dashboard .card {
+    border: 1px solid var(--rv-border);
+    border-radius: var(--rv-radius);
+    box-shadow: var(--rv-shadow-sm);
+    background: var(--rv-bg-card);
+}
+.revenue-dashboard .card-header {
+    background: var(--rv-bg-subtle);
+    border-bottom: 1px solid var(--rv-border);
+    padding: .9rem 1.1rem;
+    border-radius: var(--rv-radius) var(--rv-radius) 0 0;
+}
+
+/* =====================================================
+   Cartão de resumo principal
+   ===================================================== */
+.rv-summary {
+    background: linear-gradient(135deg, #0d4f7c 0%, #0d6efd 100%);
+    color: #fff;
+    border-radius: var(--rv-radius);
+    padding: 1.4rem 1.4rem 1.1rem;
+    margin-bottom: 1rem;
+    box-shadow: var(--rv-shadow);
+}
+.rv-summary__label {
+    font-size: .78rem;
+    font-weight: 600;
+    letter-spacing: .07em;
+    text-transform: uppercase;
+    opacity: .8;
+}
+.rv-summary__value {
+    font-size: 2.1rem;
+    font-weight: 700;
+    line-height: 1.1;
+    font-variant-numeric: tabular-nums;
+    margin: .25rem 0 .6rem;
+}
+.rv-summary__meta {
+    display: flex;
+    gap: 1.1rem;
+    flex-wrap: wrap;
+    font-size: .82rem;
+    opacity: .88;
+}
+.rv-summary__meta span {
+    display: flex;
+    gap: .25rem;
+    align-items: center;
+}
+
+/* =====================================================
+   Chips de situação
+   ===================================================== */
+.rv-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: .35rem;
+    padding: .45rem .9rem;
+    border-radius: 100px;
+    font-size: .82rem;
+    font-weight: 600;
+}
+.rv-chip--pending {
+    background: var(--rv-amber-bg);
+    color: var(--rv-amber);
+    border: 1px solid var(--rv-amber-muted);
+}
+.rv-chip--overdue {
+    background: var(--rv-red-bg);
+    color: var(--rv-red);
+    border: 1px solid #f5c5c5;
+}
+.rv-chip--success {
+    background: var(--rv-green-bg);
+    color: var(--rv-green);
+    border: 1px solid var(--rv-green-muted);
+}
+
+/* =====================================================
+   Barra de navegação de mês
+   ===================================================== */
+.rv-month-nav {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .5rem;
+    margin-bottom: 1rem;
+}
+.rv-month-nav__btn {
+    min-width: var(--rv-tap);
+    min-height: var(--rv-tap);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid var(--rv-border);
+    border-radius: var(--rv-radius-sm);
+    background: var(--rv-bg-card);
+    font-size: 1.15rem;
+    color: var(--rv-text);
+    text-decoration: none;
+    transition: background .15s, border-color .15s;
+}
+.rv-month-nav__btn:hover,
+.rv-month-nav__btn:focus-visible {
+    background: var(--rv-bg-subtle);
+    border-color: #b0c0d6;
+    outline: none;
+}
+.rv-month-nav__label {
+    font-size: 1rem;
+    font-weight: 700;
+    color: var(--rv-text);
+    text-align: center;
+    flex: 1;
+}
+
+/* =====================================================
+   Painel de atrasos
+   ===================================================== */
+.rv-overdue-panel {
+    border: 1px solid #f5c5c5;
+    background: var(--rv-red-bg);
+    border-radius: var(--rv-radius-sm);
+    margin-bottom: 1rem;
+    overflow: hidden;
+}
+.rv-overdue-panel > summary {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+    padding: .75rem 1rem;
+    cursor: pointer;
+    font-weight: 600;
+    color: var(--rv-red);
+    list-style: none;
+}
+.rv-overdue-panel > summary::-webkit-details-marker { display: none; }
+.rv-overdue-panel > summary::after {
+    content: "\203A";
+    margin-left: auto;
+    font-size: 1.2rem;
+    transition: transform .2s;
+}
+.rv-overdue-panel[open] > summary::after { transform: rotate(90deg); }
+.rv-overdue-panel__body {
+    padding: 0 1rem .75rem;
+    font-size: .86rem;
+}
+.rv-overdue-panel__body li {
+    padding: .3rem 0;
+    border-bottom: 1px solid #fdd;
+}
+.rv-overdue-panel__body li:last-child { border-bottom: 0; }
+
+/* =====================================================
+   Painel de lançamento
+   ===================================================== */
+.rv-launch-card .card-header {
+    font-weight: 700;
+    font-size: .95rem;
+}
+
+/* Botões segmentados para forma de recebimento */
+.rv-method-group {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .4rem;
+    margin-bottom: .5rem;
+}
+.rv-method-btn {
+    flex: 1 1 auto;
+    min-height: var(--rv-tap);
+    min-width: 70px;
+    padding: .4rem .7rem;
+    border: 2px solid var(--rv-border);
+    border-radius: var(--rv-radius-sm);
+    background: var(--rv-bg-card);
+    color: var(--rv-text-soft);
+    font-size: .84rem;
+    font-weight: 600;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: .3rem;
+    text-align: center;
+    transition: border-color .12s, background .12s, color .12s;
+    white-space: nowrap;
+}
+.rv-method-btn:hover,
+.rv-method-btn:focus-visible {
+    border-color: #0d6efd;
+    background: #eef4ff;
+    color: #0a4bba;
+    outline: none;
+}
+.rv-method-btn--active {
+    border-color: #0d6efd;
+    background: #0d6efd;
+    color: #fff;
+}
+#id_method { display: none; }
+
+.rv-amount-input {
+    font-size: 1.5rem;
+    font-weight: 700;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
+
+#revenue-preview {
+    min-height: 1.4em;
+    font-size: .88rem;
+}
+
+.rv-more-options > summary {
+    list-style: none;
+    cursor: pointer;
+    color: #0d6efd;
+    font-size: .86rem;
+    font-weight: 600;
+    padding: .5rem 0;
+    display: flex;
+    align-items: center;
+    gap: .3rem;
+}
+.rv-more-options > summary::-webkit-details-marker { display: none; }
+
+/* =====================================================
+   Chips de filtro
+   ===================================================== */
+.rv-filter-bar {
+    display: flex;
+    gap: .4rem;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+    padding-bottom: .15rem;
+    margin-bottom: .9rem;
+}
+.rv-filter-bar::-webkit-scrollbar { display: none; }
+.rv-filter-chip {
+    white-space: nowrap;
+    padding: .4rem .95rem;
+    border-radius: 100px;
+    border: 1px solid var(--rv-border);
+    background: var(--rv-bg-card);
+    color: var(--rv-text-soft);
+    font-size: .82rem;
+    font-weight: 600;
+    cursor: pointer;
+    min-height: var(--rv-tap);
+    display: inline-flex;
+    align-items: center;
+    transition: background .12s, border-color .12s, color .12s;
+}
+.rv-filter-chip:hover,
+.rv-filter-chip:focus-visible {
+    border-color: #0d6efd;
+    color: #0d6efd;
+    outline: none;
+}
+.rv-filter-chip--active {
+    background: #0d6efd;
+    border-color: #0d6efd;
+    color: #fff;
+}
+
+/* =====================================================
+   Cabeçalho de grupo de dia
+   ===================================================== */
+.rv-day-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: .5rem;
+    padding: .7rem 1rem;
+    border-radius: var(--rv-radius) var(--rv-radius) 0 0;
+    background: var(--rv-bg-subtle);
+    border: 1px solid var(--rv-border);
+    border-bottom: 0;
+}
+.rv-day-header__date {
+    font-weight: 700;
+    font-size: .93rem;
+    color: var(--rv-text);
+}
+.rv-day-header__total {
+    font-size: .84rem;
+    color: var(--rv-text-soft);
+    font-variant-numeric: tabular-nums;
+}
+.rv-day-header__total strong { color: var(--rv-green); }
+.rv-day-header__confirm {
+    min-height: 36px;
+    min-width: var(--rv-tap);
+}
+
+/* =====================================================
+   Linhas de lançamento
+   ===================================================== */
+.rv-entry-list {
+    border: 1px solid var(--rv-border);
+    border-top: 0;
+    border-radius: 0 0 var(--rv-radius) var(--rv-radius);
+    overflow: hidden;
+}
+.rv-entry {
+    display: flex;
+    align-items: center;
+    gap: .75rem;
+    padding: .85rem 1rem;
+    background: var(--rv-bg-card);
+    border-top: 1px solid var(--rv-border);
+    position: relative;
+    min-height: var(--rv-tap);
+}
+.rv-entry:first-child { border-top: 0; }
+.rv-entry--cancelled {
+    opacity: .55;
+    text-decoration: line-through;
+    text-decoration-color: var(--rv-grey-muted);
+}
+.rv-entry__icon {
+    flex-shrink: 0;
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.05rem;
+    background: var(--rv-bg-subtle);
+    color: var(--rv-text-soft);
+}
+.rv-entry__icon--cash   { background: #e8f7ee; color: #0a7c5e; }
+.rv-entry__icon--pix    { background: #e6f3f8; color: #0070a0; }
+.rv-entry__icon--debit  { background: #eef2ff; color: #3730a3; }
+.rv-entry__icon--credit { background: #fdf4ff; color: #7c3aed; }
+.rv-entry__icon--pending { background: var(--rv-amber-bg); color: var(--rv-amber); }
+.rv-entry__body {
+    flex: 1;
+    min-width: 0;
+}
+.rv-entry__desc {
+    font-size: .88rem;
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    color: var(--rv-text);
+}
+.rv-entry__sub {
+    font-size: .77rem;
+    color: var(--rv-text-soft);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.rv-entry__right {
+    text-align: right;
+    flex-shrink: 0;
+}
+.rv-entry__net {
+    font-size: .93rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    color: var(--rv-text);
+}
+.rv-entry--cancelled .rv-entry__net { color: var(--rv-grey-muted); }
+.rv-entry__gross-fee {
+    font-size: .74rem;
+    color: var(--rv-text-soft);
+    font-variant-numeric: tabular-nums;
+}
+.rv-entry__badge {
+    display: inline-block;
+    font-size: .7rem;
+    font-weight: 700;
+    padding: .15rem .45rem;
+    border-radius: 100px;
+    white-space: nowrap;
+}
+.rv-entry__badge--received  { background: var(--rv-green-bg);  color: var(--rv-green); }
+.rv-entry__badge--pending   { background: var(--rv-amber-bg);  color: var(--rv-amber); }
+.rv-entry__badge--cancelled { background: #f0f3f7; color: var(--rv-grey-muted); }
+
+/* Botão de ações do lançamento */
+.rv-entry__actions {
+    display: flex;
+    gap: .4rem;
+    flex-wrap: wrap;
+    padding-top: .5rem;
+    border-top: 1px solid var(--rv-border);
+    margin-top: .3rem;
+}
+.rv-entry__action-btn {
+    min-height: var(--rv-tap);
+    min-width: var(--rv-tap);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: .3rem;
+    padding: .35rem .9rem;
+    border-radius: var(--rv-radius-sm);
+    font-size: .83rem;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+/* =====================================================
+   Painel de gestão (maquininhas e recorrências)
+   ===================================================== */
+.rv-manage-btn {
+    min-height: var(--rv-tap);
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: .4rem;
+    border: 1px solid var(--rv-border);
+    border-radius: var(--rv-radius-sm);
+    background: var(--rv-bg-card);
+    color: var(--rv-text-soft);
+    font-size: .88rem;
+    font-weight: 600;
+    text-decoration: none;
+    cursor: pointer;
+    padding: .6rem 1rem;
+    transition: background .15s, border-color .15s;
+    margin-bottom: 1rem;
+}
+.rv-manage-btn:hover,
+.rv-manage-btn:focus-visible {
+    background: var(--rv-bg-subtle);
+    border-color: #b0c0d6;
+    color: var(--rv-text);
+    outline: none;
+    text-decoration: none;
+}
+.rv-manage-panel {
+    border: 1px solid var(--rv-border);
+    border-radius: var(--rv-radius-sm);
+    margin-bottom: 1rem;
+    overflow: hidden;
+}
+.rv-manage-panel > summary {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+    padding: .8rem 1rem;
+    cursor: pointer;
+    font-weight: 600;
+    font-size: .9rem;
+    background: var(--rv-bg-subtle);
+    list-style: none;
+    color: var(--rv-text);
+    border-bottom: 1px solid var(--rv-border);
+}
+.rv-manage-panel > summary::-webkit-details-marker { display: none; }
+.rv-manage-panel > summary::after {
+    content: "\203A";
+    margin-left: auto;
+    font-size: 1.2rem;
+    transition: transform .2s;
+    color: var(--rv-text-soft);
+}
+.rv-manage-panel[open] > summary::after { transform: rotate(90deg); }
+.rv-manage-panel > summary:not(:focus-visible) { outline: none; }
+.rv-manage-panel__body {
+    padding: .9rem 1rem;
+}
+.rv-manage-item {
+    padding: .6rem 0;
+    border-bottom: 1px solid var(--rv-border);
+}
+.rv-manage-item:last-child { border-bottom: 0; }
+.rv-manage-item > summary {
+    list-style: none;
+    cursor: pointer;
+    font-size: .88rem;
+    font-weight: 600;
+    color: var(--rv-text);
+    display: flex;
+    align-items: center;
+    gap: .4rem;
+    padding: .3rem 0;
+}
+.rv-manage-item > summary::-webkit-details-marker { display: none; }
+.rv-manage-item > summary::after {
+    content: "\2026";
+    margin-left: auto;
+    color: var(--rv-text-soft);
+    font-size: .95rem;
+}
+.rv-manage-item[open] > summary::after { content: "\2715"; }
+.rv-manage-item > summary:not(:focus-visible) { outline: none; }
+.rv-manage-form {
+    padding: .6rem 0 .3rem;
+}
+
+/* =====================================================
+   Painel de resumo por forma (recolhível)
+   ===================================================== */
+.rv-method-summary {
+    border: 1px solid var(--rv-border);
+    border-radius: var(--rv-radius-sm);
+    margin-bottom: 1rem;
+    overflow: hidden;
+}
+.rv-method-summary > summary {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+    padding: .75rem 1rem;
+    cursor: pointer;
+    font-weight: 600;
+    font-size: .88rem;
+    background: var(--rv-bg-subtle);
+    list-style: none;
+    color: var(--rv-text);
+}
+.rv-method-summary > summary::-webkit-details-marker { display: none; }
+.rv-method-summary > summary::after {
+    content: "\203A";
+    margin-left: auto;
+    font-size: 1.2rem;
+    transition: transform .2s;
+    color: var(--rv-text-soft);
+}
+.rv-method-summary[open] > summary::after { transform: rotate(90deg); }
+.rv-method-summary > summary:not(:focus-visible) { outline: none; }
+
+/* =====================================================
+   Responsividade — foco visível e movimento reduzido
+   ===================================================== */
+/* =====================================================
+   Cartão de saldo do mês
+   ===================================================== */
+.rv-balance {
+    border: 1px solid var(--rv-border);
+    border-left-width: 5px;
+    border-radius: var(--rv-radius);
+    background: var(--rv-bg-card);
+    box-shadow: var(--rv-shadow-sm);
+    padding: 1rem 1.2rem;
+    margin-bottom: 1rem;
+}
+.rv-balance--positive { border-left-color: var(--rv-green); }
+.rv-balance--negative { border-left-color: var(--rv-red); }
+.rv-balance__label {
+    font-size: .82rem;
+    font-weight: 600;
+    color: var(--rv-text-soft);
+}
+.rv-balance__label small { font-weight: 400; }
+.rv-balance__value {
+    font-size: 1.8rem;
+    font-weight: 700;
+    line-height: 1.2;
+    margin: .2rem 0 .7rem;
+}
+.rv-balance--positive .rv-balance__value { color: var(--rv-green); }
+.rv-balance--negative .rv-balance__value { color: var(--rv-red); }
+.rv-balance__details {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: .5rem;
+    margin: 0 0 .6rem;
+}
+.rv-balance__details dt {
+    font-size: .72rem;
+    font-weight: 600;
+    color: var(--rv-text-soft);
+}
+.rv-balance__details dd {
+    margin: 0;
+    font-size: .86rem;
+    font-weight: 700;
+}
+.rv-balance__note {
+    font-size: .74rem;
+    color: var(--rv-text-soft);
+}
+
+.revenue-dashboard :focus-visible {
+    outline: 3px solid #0d6efd;
+    outline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .rv-month-nav__btn,
+    .rv-method-btn,
+    .rv-filter-chip,
+    .rv-manage-btn,
+    .rv-overdue-panel > summary::after,
+    .rv-manage-panel > summary::after,
+    .rv-method-summary > summary::after {
+        transition: none;
+    }
+}
+
+/* =====================================================
+   Desktop — duas colunas
+   ===================================================== */
+@media (min-width: 992px) {
+    .rv-desktop-grid {
+        display: grid;
+        grid-template-columns: 380px 1fr;
+        gap: 1.5rem;
+        align-items: start;
+    }
+    .rv-amount-input {
+        font-size: 1.25rem;
+    }
+}
+
+@media (max-width: 767.98px) {
+    .rv-entry {
+        flex-wrap: wrap;
+    }
+    .rv-entry__actions {
+        width: 100%;
+    }
+}

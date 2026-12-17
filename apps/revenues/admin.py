@@ -20,8 +20,12 @@ class RevenueAdmin(admin.ModelAdmin):
     date_hierarchy = 'date'
     readonly_fields = (
         'business', 'date', 'method', 'machine', 'gross_amount', 'fee_rate',
-        'fee_amount', 'net_amount', 'created_by', 'cancelled_at', 'cancelled_by',
+        'fee_amount', 'net_amount', 'status', 'is_received', 'received_at',
+        'received_by', 'created_by', 'cancelled_at', 'cancelled_by',
     )
+
+    def has_add_permission(self, request):
+        return False
 
     def has_delete_permission(self, request, obj=None):
         return False

@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+
+{% block title %}Informar pagamento - Controle de Caixa{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-12 col-md-7 col-lg-5">
+        <h1 class="h3 mb-3">Informar forma de pagamento</h1>
+        <p>{{ scheduled.description }} · {{ scheduled.due_date|date:"d/m/Y" }} · R$ {{ scheduled.expected_amount|floatformat:2 }}</p>
+        <p class="text-muted">Este lançamento permanecerá pendente. Confirme o recebimento junto com as demais receitas do dia.</p>
+        <form method="post">
+            {% csrf_token %}
+            {{ form.non_field_errors }}
+            <div class="mb-3">
+                <label class="form-label" for="{{ form.method.id_for_label }}">{{ form.method.label }}</label>
+                {{ form.method }}
+                {{ form.method.errors }}
+            </div>
+            <div class="mb-3">
+                <label class="form-label" for="{{ form.machine.id_for_label }}">{{ form.machine.label }}</label>
+                {{ form.machine }}
+                {{ form.machine.errors }}
+                <div class="form-text">Obrigatória para cartão; deixe em branco para Pix ou dinheiro.</div>
+            </div>
+            <button class="btn btn-primary" type="submit">Salvar forma de pagamento</button>
+            <a class="btn btn-link" href="{% url 'revenues:dashboard' %}?year={{ scheduled.due_date.year }}&month={{ scheduled.due_date.month }}">Voltar</a>
+        </form>
+    </div>
+</div>
+{% endblock %}

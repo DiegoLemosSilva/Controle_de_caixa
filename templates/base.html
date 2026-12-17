@@ -46,7 +46,7 @@
                         <a class="nav-link" href="{% url 'planning:plan_dashboard' %}">Planejamento</a>
                     </li>
                     <li class="nav-item">
-                        <a class="nav-link" href="{% url 'ai_assistant:analysis_list' %}">Projeção</a>
+                        <a class="nav-link" href="{% url 'projection:projection' %}">Projeção</a>
                     </li>
                     {% endif %}
                 </ul>
@@ -94,7 +94,7 @@
             <a href="{% url 'customers:customer_list' %}">Clientes</a>
             <a href="{% url 'payables:payable_list' %}">Contas a pagar</a>
             <a href="{% url 'planning:plan_dashboard' %}">Planejamento</a>
-            <a href="{% url 'ai_assistant:analysis_list' %}">Projeção</a>
+            <a href="{% url 'projection:projection' %}">Projeção</a>
             {% endif %}
             <form method="post" action="{% url 'logout' %}">
                 {% csrf_token %}
