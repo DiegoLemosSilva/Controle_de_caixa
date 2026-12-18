@@ -22,10 +22,19 @@ from django.utils import timezone
 from apps.businesses.models import Business
 
 from .models import RevenueSeries, ScheduledRevenue
-from .services import MAX_GROSS_AMOUNT, calculate_fee, cancel_revenue, create_revenue, payment_rate
+from .services import (
+    MAX_GROSS_AMOUNT,
+    calculate_fee,
+    cancel_revenue,
+    create_revenue,
+    delete_revenue,
+    payment_rate,
+)
 
 FIXED_GENERATION_MONTHS_AHEAD = 2
 WEEKLY_GENERATION_WEEKS_AHEAD = 8
+# Teto de geração sob demanda ao consultar meses futuros (a partir de hoje).
+MAX_GENERATION_MONTHS_AHEAD = 24
 
 
 def _last_day_of_month(year, month):
@@ -131,6 +140,16 @@ def _generate_installments(series, user, start_date):
 
 # --- Geração sob demanda ----------------------------------------------
 
+def _clamp_until(until):
+    """Limita a data pedida ao teto de geração (hoje + MAX_GENERATION_MONTHS_AHEAD meses)."""
+    if until is None:
+        return None
+    today = timezone.localdate()
+    cap_month = _add_months(today.replace(day=1), MAX_GENERATION_MONTHS_AHEAD)
+    cap = date(cap_month.year, cap_month.month, _last_day_of_month(cap_month.year, cap_month.month))
+    return min(until, cap)
+
+
 def _existing_dates(series):
     """Datas já ocupadas (qualquer situação), para nunca recriar previsões."""
     dates = set(series.occurrences.values_list('scheduled_date', flat=True))
@@ -140,7 +159,7 @@ def _existing_dates(series):
 
 
 @transaction.atomic
-def generate_fixed_occurrences(series, user, start_date=None):
+def generate_fixed_occurrences(series, user, start_date=None, until=None):
     Business.objects.select_for_update().get(pk=series.business_id)
     series = RevenueSeries.objects.select_for_update().get(pk=series.pk)
     if series.kind != RevenueSeries.KIND_FIXED or not series.is_active:
@@ -151,8 +170,15 @@ def generate_fixed_occurrences(series, user, start_date=None):
     existing = _existing_dates(series)
     created = []
 
+    limit = _clamp_until(until)
     month_cursor = first_allowed.replace(day=1)
-    for _ in range(FIXED_GENERATION_MONTHS_AHEAD + 1):
+    generated_months = 0
+    while True:
+        if generated_months >= FIXED_GENERATION_MONTHS_AHEAD + 1 and (
+            limit is None or month_cursor > limit
+        ):
+            break
+        generated_months += 1
         year, month = month_cursor.year, month_cursor.month
         day = min(series.day_of_month, _last_day_of_month(year, month))
         due_date = date(year, month, day)
@@ -175,7 +201,7 @@ def generate_fixed_occurrences(series, user, start_date=None):
 
 
 @transaction.atomic
-def generate_weekly_occurrences(series, user, start_date=None):
+def generate_weekly_occurrences(series, user, start_date=None, until=None):
     Business.objects.select_for_update().get(pk=series.business_id)
     series = RevenueSeries.objects.select_for_update().get(pk=series.pk)
     if series.kind != RevenueSeries.KIND_WEEKLY or not series.is_active:
@@ -188,7 +214,10 @@ def generate_weekly_occurrences(series, user, start_date=None):
 
     days_ahead = (series.weekday - first_allowed.weekday()) % 7
     cursor = first_allowed + timedelta(days=days_ahead)
-    for _ in range(WEEKLY_GENERATION_WEEKS_AHEAD):
+    limit = _clamp_until(until)
+    generated_weeks = 0
+    while generated_weeks < WEEKLY_GENERATION_WEEKS_AHEAD or (limit is not None and cursor <= limit):
+        generated_weeks += 1
         if cursor not in existing:
             created.append(ScheduledRevenue.objects.create(
                 business=series.business,
@@ -207,16 +236,19 @@ def generate_weekly_occurrences(series, user, start_date=None):
     return created
 
 
-def ensure_series_occurrences(business, user):
-    """Garante as previsões futuras de todas as séries fixas/semanais ativas."""
-    series_qs = RevenueSeries.objects.filter(business=business, is_active=True).exclude(
-        kind=RevenueSeries.KIND_INSTALLMENT
-    )
+def ensure_series_occurrences(business, user, until=None):
+    """
+    Garante as previsões futuras de todas as séries fixas/semanais ativas.
+    Com `until`, gera também até essa data (limitada a 24 meses a partir de hoje).
+    """
+    series_qs = RevenueSeries.objects.filter(
+        business=business, is_active=True, deleted_at__isnull=True
+    ).exclude(kind=RevenueSeries.KIND_INSTALLMENT)
     for series in series_qs:
         if series.kind == RevenueSeries.KIND_FIXED:
-            generate_fixed_occurrences(series, user)
+            generate_fixed_occurrences(series, user, until=until)
         elif series.kind == RevenueSeries.KIND_WEEKLY:
-            generate_weekly_occurrences(series, user)
+            generate_weekly_occurrences(series, user, until=until)
 
 
 # --- Edição e cancelamento ---------------------------------------------
@@ -251,16 +283,63 @@ def update_series_and_future_occurrences(series, description, amount):
 
 
 @transaction.atomic
-def cancel_future_occurrences(series):
-    """Cancela as previsões futuras pendentes e pausa a geração da série."""
+def cancel_future_occurrences(series, from_date=None):
+    """
+    Cancela as previsões pendentes a partir de `from_date` (padrão: hoje) e
+    pausa a geração da série. Ocorrências anteriores a essa data, e as já
+    recebidas, não são alteradas.
+    """
     Business.objects.select_for_update().get(pk=series.business_id)
     series = RevenueSeries.objects.select_for_update().get(pk=series.pk)
     count = series.occurrences.filter(
-        due_date__gte=timezone.localdate(),
+        due_date__gte=from_date or timezone.localdate(),
         status=ScheduledRevenue.STATUS_PENDING,
+        deleted_at__isnull=True,
     ).update(status=ScheduledRevenue.STATUS_CANCELLED)
     series.is_active = False
     series.save(update_fields=['is_active', 'updated_at'])
+    return count
+
+
+@transaction.atomic
+def delete_series(series, user):
+    """
+    Exclui uma recorrência já cancelada (pausada) e apenas os lançamentos
+    CANCELADOS dela. Previsões pendentes e receitas já recebidas permanecem.
+
+    Nada é apagado fisicamente: a série e os lançamentos cancelados ficam
+    marcados como excluídos (auditoria preservada) e saem das telas.
+    """
+    Business.objects.select_for_update().get(pk=series.business_id)
+    series = RevenueSeries.objects.select_for_update().get(
+        pk=series.pk, business_id=series.business_id
+    )
+    if series.deleted_at:
+        raise ValidationError('Esta recorrência já foi excluída.')
+    if series.is_active:
+        raise ValidationError('Cancele a recorrência antes de excluí-la.')
+
+    now = timezone.now()
+    count = 0
+    occurrence_ids = list(
+        series.occurrences.filter(
+            deleted_at__isnull=True, status=ScheduledRevenue.STATUS_CANCELLED
+        ).values_list('pk', flat=True)
+    )
+    for pk in occurrence_ids:
+        occurrence = ScheduledRevenue.objects.select_for_update().get(pk=pk)
+        if occurrence.revenue_id:
+            revenue = occurrence.revenue
+            if revenue.is_cancelled and not revenue.deleted_at:
+                delete_revenue(revenue, user)
+        ScheduledRevenue.objects.filter(pk=pk, deleted_at__isnull=True).update(
+            deleted_at=now, deleted_by=user, updated_at=now,
+        )
+        count += 1
+
+    series.deleted_at = now
+    series.deleted_by = user
+    series.save(update_fields=['deleted_at', 'deleted_by', 'updated_at'])
     return count
 
 
@@ -328,11 +407,20 @@ def cancel_scheduled(scheduled):
 
 @transaction.atomic
 def delete_scheduled(scheduled, user):
-    """Oculta uma previsão cancelada sem liberar sua data para recriação."""
+    """
+    Exclui uma previsão sem liberar sua data para recriação. Uma previsão
+    pendente é cancelada e excluída de uma vez; previsões recebidas devem
+    ter o recebimento desfeito antes.
+    """
     Business.objects.select_for_update().get(pk=scheduled.business_id)
     scheduled = _lock_scheduled(scheduled)
-    if scheduled.status != ScheduledRevenue.STATUS_CANCELLED or scheduled.deleted_at:
-        raise ValidationError('Somente previsões canceladas e não excluídas podem ser excluídas.')
+    if scheduled.deleted_at:
+        raise ValidationError('Esta previsão já foi excluída.')
+    if scheduled.status == ScheduledRevenue.STATUS_PENDING:
+        scheduled.status = ScheduledRevenue.STATUS_CANCELLED
+        scheduled.save(update_fields=['status', 'updated_at'])
+    if scheduled.status != ScheduledRevenue.STATUS_CANCELLED:
+        raise ValidationError('Desfaça o recebimento antes de excluir esta previsão.')
     now = timezone.now()
     if scheduled.revenue_id:
         from .services import delete_revenue

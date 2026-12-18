@@ -38,6 +38,11 @@ urlpatterns = [
         views.ScheduledSeriesCancelView.as_view(),
         name='scheduled_series_cancel',
     ),
+    path(
+        'a-receber/series/<int:pk>/excluir/',
+        views.ScheduledSeriesDeleteView.as_view(),
+        name='scheduled_series_delete',
+    ),
     path('maquininhas/', views.CardMachineListView.as_view(), name='machine_list'),
     path('maquininhas/nova/', views.CardMachineCreateView.as_view(), name='machine_create'),
     path('maquininhas/<int:pk>/editar/', views.CardMachineUpdateView.as_view(), name='machine_update'),

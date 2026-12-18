@@ -260,6 +260,11 @@ class RevenueSeries(TimestampedModel):
         on_delete=models.PROTECT,
         related_name='revenue_series_created',
     )
+    deleted_at = models.DateTimeField('Excluída em', null=True, blank=True)
+    deleted_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, verbose_name='Excluída por', on_delete=models.PROTECT,
+        related_name='revenue_series_deleted', null=True, blank=True,
+    )
 
     class Meta:
         verbose_name = 'Série de receitas a receber'

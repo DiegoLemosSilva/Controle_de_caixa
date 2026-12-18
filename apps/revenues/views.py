@@ -30,6 +30,7 @@ from .series_services import (
     create_series,
     create_single_scheduled,
     delete_scheduled,
+    delete_series,
     ensure_series_occurrences,
     receive_scheduled,
     set_scheduled_payment_details,
@@ -79,7 +80,9 @@ class RevenueDashboardView(BusinessRequiredMixin, TemplateView):
     operator_allowed = True
 
     def get(self, request, *args, **kwargs):
-        ensure_series_occurrences(self.business, request.user)
+        year, month = self.get_year_month()
+        month_end = date(year, month, calendar.monthrange(year, month)[1])
+        ensure_series_occurrences(self.business, request.user, until=month_end)
         return super().get(request, *args, **kwargs)
 
     def get_year_month(self):
@@ -182,7 +185,9 @@ class RevenueDashboardView(BusinessRequiredMixin, TemplateView):
             'has_machines': active_machines.exists(),
             'all_machines': CardMachine.objects.filter(business=self.business),
             'machine_form': CardMachineForm(business=self.business),
-            'series_list': RevenueSeries.objects.filter(business=self.business),
+            'series_list': RevenueSeries.objects.filter(
+                business=self.business, deleted_at__isnull=True
+            ),
             'overdue_revenues': Revenue.objects.filter(
                 business=self.business, date__lt=timezone.localdate(),
                 status=Revenue.STATUS_ACTIVE, is_received=False, deleted_at__isnull=True,
@@ -706,7 +711,7 @@ class ScheduledSeriesDetailView(BusinessRequiredMixin, DetailView):
     context_object_name = 'series'
 
     def get_queryset(self):
-        return RevenueSeries.objects.filter(business=self.business)
+        return RevenueSeries.objects.filter(business=self.business, deleted_at__isnull=True)
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
@@ -739,12 +744,39 @@ class ScheduledSeriesUpdateView(BusinessRequiredMixin, View):
         return redirect('revenues:scheduled_series_detail', pk=series.pk)
 
 
+class ScheduledSeriesDeleteView(BusinessRequiredMixin, View):
+    """Exclui uma recorrência já cancelada, com todas as suas previsões e receitas."""
+
+    def post(self, request, pk):
+        series = get_object_or_404(
+            RevenueSeries, pk=pk, business=self.business, deleted_at__isnull=True
+        )
+        try:
+            count = delete_series(series, request.user)
+            messages.success(
+                request, f'Recorrência excluída junto com {count} lançamento(s).'
+            )
+        except ValidationError as exc:
+            messages.error(request, _error_message(exc))
+        if request.POST.get('inline') == '1':
+            return _dashboard_return(request)
+        return redirect('revenues:scheduled_list')
+
+
 class ScheduledSeriesCancelView(BusinessRequiredMixin, View):
     def post(self, request, pk):
-        series = get_object_or_404(RevenueSeries, pk=pk, business=self.business)
-        count = cancel_future_occurrences(series)
+        series = get_object_or_404(
+            RevenueSeries, pk=pk, business=self.business, deleted_at__isnull=True
+        )
+        try:
+            from_date = date(int(request.POST['year']), int(request.POST['month']), 1)
+        except (KeyError, TypeError, ValueError):
+            from_date = timezone.localdate()
+        count = cancel_future_occurrences(series, from_date=from_date)
         messages.success(
-            request, f'Série cancelada. {count} previsão(ões) futura(s) cancelada(s).'
+            request,
+            f'Recorrência cancelada a partir de {from_date:%m/%Y}. '
+            f'{count} previsão(ões) cancelada(s); meses anteriores e recebidos foram mantidos.',
         )
         if request.POST.get('inline') == '1':
             return _dashboard_return(request)

@@ -176,11 +176,13 @@
         if (form.classList.contains('js-confirm-cancel')) {
             msg = 'Cancelar esta receita? O histórico será preservado.';
         } else if (form.classList.contains('js-confirm-delete')) {
-            msg = 'Excluir este lançamento cancelado da lista? O histórico será preservado.';
+            msg = 'Excluir este lançamento? Ele deixará de contar nos totais. O histórico de auditoria será preservado.';
         } else if (form.classList.contains('js-confirm-undo')) {
             msg = 'Desfazer o recebimento? A receita será cancelada e a previsão voltará a ficar pendente.';
         } else if (form.classList.contains('js-confirm-series')) {
-            msg = 'Cancelar as previsões futuras pendentes e pausar esta recorrência?';
+            msg = 'Cancelar esta recorrência a partir do mês aberto? Os meses anteriores e os lançamentos já recebidos serão mantidos.';
+        } else if (form.classList.contains('js-confirm-series-delete')) {
+            msg = 'Excluir esta recorrência e os lançamentos cancelados dela? Lançamentos recebidos e pendentes serão mantidos.';
         }
         if (msg && !window.confirm(msg)) {
             event.preventDefault();

@@ -169,11 +169,17 @@ def cancel_revenue(revenue, user):
 
 @transaction.atomic
 def delete_revenue(revenue, user):
-    """Oculta uma receita cancelada, preservando o registro e sua origem."""
+    """
+    Exclui uma receita preservando o registro e sua origem (auditoria).
+    Uma receita ativa é cancelada e excluída na mesma operação, por isso
+    deixa de entrar nos totais.
+    """
     Business.objects.select_for_update().get(pk=revenue.business_id)
     revenue = Revenue.objects.select_for_update().get(pk=revenue.pk, business_id=revenue.business_id)
-    if not revenue.is_cancelled or revenue.deleted_at:
-        raise ValidationError('Somente receitas canceladas e não excluídas podem ser excluídas.')
+    if revenue.deleted_at:
+        raise ValidationError('Esta receita já foi excluída.')
+    if not revenue.is_cancelled:
+        revenue = cancel_revenue(revenue, user)
     now = timezone.now()
     revenue.deleted_at = now
     revenue.deleted_by = user

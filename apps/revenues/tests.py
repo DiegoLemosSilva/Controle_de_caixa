@@ -251,18 +251,23 @@ class RevenueViewTests(RevenueBaseTestCase):
         foreign.refresh_from_db()
         self.assertFalse(foreign.is_cancelled)
 
-    def test_delete_only_works_for_cancelled_revenue(self):
+    def test_delete_active_revenue_cancels_and_excludes_from_totals(self):
         active = create_revenue(self.business, self.user, self.day, 'pix', Decimal('10.00'))
-        response = self.client.post(reverse('revenues:revenue_delete', args=[active.pk]))
-        self.assertEqual(response.status_code, 302)
-        self.assertTrue(Revenue.objects.filter(pk=active.pk).exists())
-
-        cancel_revenue(active, self.user)
+        month = (date(2026, 5, 1), date(2026, 5, 31))
+        self.assertEqual(totals(self.business, *month)['net'], Decimal('10.00'))
         response = self.client.post(reverse('revenues:revenue_delete', args=[active.pk]))
         self.assertEqual(response.status_code, 302)
         active.refresh_from_db()
+        self.assertTrue(active.is_cancelled)
         self.assertIsNotNone(active.deleted_at)
         self.assertEqual(active.deleted_by, self.user)
+        self.assertEqual(active.cancelled_by, self.user)
+        self.assertTrue(Revenue.objects.filter(pk=active.pk).exists())
+        self.assertEqual(totals(self.business, *month)['net'], Decimal('0.00'))
+        # Não pode excluir duas vezes.
+        response = self.client.post(reverse('revenues:revenue_delete', args=[active.pk]))
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(Revenue.objects.get(pk=active.pk).deleted_at, active.deleted_at)
 
     def test_delete_blocks_other_business_and_get(self):
         foreign = create_revenue(self.other, self.other_user, self.day, 'pix', Decimal('10.00'))
@@ -275,13 +280,14 @@ class RevenueViewTests(RevenueBaseTestCase):
         response = self.client.get(reverse('revenues:revenue_delete', args=[own.pk]))
         self.assertEqual(response.status_code, 405)
 
-    def test_delete_button_shown_only_for_cancelled(self):
+    def test_delete_button_replaces_cancel_button(self):
         active = create_revenue(self.business, self.user, self.day, 'pix', Decimal('11.00'))
         cancelled = create_revenue(self.business, self.user, self.day, 'pix', Decimal('22.00'))
         cancel_revenue(cancelled, self.user)
         response = self.client.get(reverse('revenues:dashboard'), {'year': 2026, 'month': 5})
-        self.assertContains(response, reverse('revenues:revenue_delete', args=[cancelled.pk]))
-        self.assertNotContains(response, reverse('revenues:revenue_delete', args=[active.pk]))
+        self.assertContains(response, f'action="{reverse("revenues:revenue_delete", args=[cancelled.pk])}"')
+        self.assertContains(response, f'action="{reverse("revenues:revenue_delete", args=[active.pk])}"')
+        self.assertNotContains(response, f'action="{reverse("revenues:revenue_cancel", args=[active.pk])}"')
 
     def test_cancel_requires_post(self):
         own = create_revenue(self.business, self.user, self.day, 'pix', Decimal('10.00'))

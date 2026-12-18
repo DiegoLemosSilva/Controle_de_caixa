@@ -1,6 +1,7 @@
 """Testes das receitas a receber (fixa, semanal, parcelada e avulsa)."""
 
 import calendar
+from datetime import date, timedelta
 from decimal import Decimal
 
 from django.contrib.auth import get_user_model
@@ -20,6 +21,7 @@ from .series_services import (
     create_series,
     create_single_scheduled,
     delete_scheduled,
+    delete_series,
     ensure_series_occurrences,
     generate_fixed_occurrences,
     receive_scheduled,
@@ -30,6 +32,13 @@ from .series_services import (
 from .services import cancel_revenue, delete_revenue, totals
 
 User = get_user_model()
+
+
+def _add_month_start(day):
+    """Primeiro dia do mês seguinte a `day`."""
+    index = day.year * 12 + (day.month - 1) + 1
+    year, month0 = divmod(index, 12)
+    return date(year, month0 + 1, 1)
 
 
 class ScheduledBase(TestCase):
@@ -105,6 +114,168 @@ class SeriesGenerationTests(ScheduledBase):
         self.assertEqual(count, 3)
         self.assertFalse(series.is_active)
         self.assertFalse(series.occurrences.filter(status='pending').exists())
+
+
+class OnDemandGenerationTests(ScheduledBase):
+    def setUp(self):
+        super().setUp()
+        self.client.force_login(self.user)
+
+    def _open_month(self, target):
+        return self.client.get(
+            reverse('revenues:dashboard'), {'year': target.year, 'month': target.month}
+        )
+
+    def _in_month(self, series, target):
+        return series.occurrences.filter(
+            due_date__year=target.year, due_date__month=target.month
+        ).count()
+
+    def test_weekly_series_is_generated_for_a_future_month(self):
+        series = create_series(
+            self.business, self.user, RevenueSeries.KIND_WEEKLY, 'Semanal',
+            Decimal('100.00'), self.today, weekday=self.today.weekday(),
+        )
+        target = self.today + timedelta(days=150)
+        self.assertEqual(self._in_month(series, target), 0)
+        self.assertEqual(self._open_month(target).status_code, 200)
+        self.assertGreaterEqual(self._in_month(series, target), 4)
+
+    def test_fixed_series_is_generated_for_a_future_month(self):
+        series = self.fixed_series()
+        target = self.today + timedelta(days=180)
+        self.assertEqual(self._in_month(series, target), 0)
+        self._open_month(target)
+        self.assertEqual(self._in_month(series, target), 1)
+
+    def test_generation_is_capped_at_twenty_four_months_and_idempotent(self):
+        series = create_series(
+            self.business, self.user, RevenueSeries.KIND_WEEKLY, 'Semanal',
+            Decimal('100.00'), self.today, weekday=self.today.weekday(),
+        )
+        far = self.today + timedelta(days=1100)
+        self._open_month(far)
+        index = self.today.year * 12 + (self.today.month - 1) + 24
+        cap_year, cap_month0 = divmod(index, 12)
+        cap_end = date(cap_year, cap_month0 + 1, calendar.monthrange(cap_year, cap_month0 + 1)[1])
+        last = series.occurrences.order_by('-due_date').first().due_date
+        self.assertLessEqual(last, cap_end)
+        self.assertEqual(self._in_month(series, far), 0)
+        count = series.occurrences.count()
+        self._open_month(far)
+        self.assertEqual(series.occurrences.count(), count)
+
+    def test_paused_series_is_not_generated_for_future_month(self):
+        series = self.fixed_series()
+        cancel_future_occurrences(series)
+        count = series.occurrences.count()
+        self._open_month(self.today + timedelta(days=180))
+        self.assertEqual(series.occurrences.count(), count)
+
+
+class SeriesDeleteTests(ScheduledBase):
+    def _cancelled_series_with_received(self):
+        series = self.fixed_series()
+        first = series.occurrences.order_by('due_date').first()
+        revenue = receive_scheduled(first, self.user, Revenue.METHOD_PIX, received_date=self.today)
+        cancel_future_occurrences(series)
+        series.refresh_from_db()
+        return series, revenue
+
+    def test_active_series_cannot_be_deleted(self):
+        series = self.fixed_series()
+        with self.assertRaises(ValidationError):
+            delete_series(series, self.user)
+        series.refresh_from_db()
+        self.assertIsNone(series.deleted_at)
+
+    def test_delete_series_removes_only_cancelled_and_keeps_received(self):
+        series, revenue = self._cancelled_series_with_received()
+        self.assertEqual(self.month_totals()['net'], Decimal('800.00'))
+        count = delete_series(series, self.user)
+        self.assertEqual(count, 2)
+        series.refresh_from_db()
+        revenue.refresh_from_db()
+        self.assertIsNotNone(series.deleted_at)
+        self.assertEqual(series.deleted_by, self.user)
+        self.assertFalse(revenue.is_cancelled)
+        self.assertIsNone(revenue.deleted_at)
+        received = series.occurrences.get(status=ScheduledRevenue.STATUS_RECEIVED)
+        self.assertIsNone(received.deleted_at)
+        self.assertEqual(series.occurrences.filter(deleted_at__isnull=False).count(), 2)
+        self.assertEqual(self.month_totals()['net'], Decimal('800.00'))
+        with self.assertRaises(ValidationError):
+            delete_series(series, self.user)
+
+    def test_delete_series_keeps_pending_occurrences(self):
+        series = self.fixed_series()
+        cancel_future_occurrences(series, from_date=_add_month_start(self.today))
+        count = delete_series(series, self.user)
+        self.assertEqual(count, 2)
+        pending = series.occurrences.get(status=ScheduledRevenue.STATUS_PENDING)
+        self.assertIsNone(pending.deleted_at)
+
+    def test_cancel_series_from_month_keeps_previous_months(self):
+        self.client.force_login(self.user)
+        series = self.fixed_series()
+        next_month = _add_month_start(self.today)
+        url = reverse('revenues:scheduled_series_cancel', args=[series.pk])
+        response = self.client.post(
+            url, {'inline': '1', 'year': next_month.year, 'month': next_month.month}
+        )
+        self.assertEqual(response.status_code, 302)
+        series.refresh_from_db()
+        self.assertFalse(series.is_active)
+        occurrences = list(series.occurrences.order_by('due_date'))
+        before = [o.status for o in occurrences if o.due_date < next_month]
+        after = [o.status for o in occurrences if o.due_date >= next_month]
+        self.assertEqual(before, [ScheduledRevenue.STATUS_PENDING])
+        self.assertEqual(after, [ScheduledRevenue.STATUS_CANCELLED] * 2)
+
+    def test_deleted_series_is_not_regenerated(self):
+        series, _ = self._cancelled_series_with_received()
+        delete_series(series, self.user)
+        ensure_series_occurrences(self.business, self.user, until=self.today + timedelta(days=300))
+        self.assertEqual(series.occurrences.count(), 3)
+
+    def test_delete_view_removes_series_from_dashboard(self):
+        self.client.force_login(self.user)
+        series, revenue = self._cancelled_series_with_received()
+        url = reverse('revenues:scheduled_series_delete', args=[series.pk])
+        params = {'year': self.today.year, 'month': self.today.month}
+        response = self.client.get(reverse('revenues:dashboard'), params)
+        self.assertContains(response, f'action="{url}"')
+        response = self.client.post(url, {'inline': '1', **params})
+        self.assertEqual(response.status_code, 302)
+        series.refresh_from_db()
+        self.assertIsNotNone(series.deleted_at)
+        response = self.client.get(reverse('revenues:dashboard'), params)
+        self.assertNotContains(response, f'action="{url}"')
+        self.assertEqual(response.context['month_totals']['net'], Decimal('800.00'))
+
+    def test_delete_view_blocks_other_business_operator_and_csrf(self):
+        from django.test import Client
+
+        series, _ = self._cancelled_series_with_received()
+        url = reverse('revenues:scheduled_series_delete', args=[series.pk])
+
+        other = Business.objects.create(name='Outra')
+        other_user = User.objects.create_user(username='outra', password='senha12345')
+        BusinessOwner.objects.create(user=other_user, business=other)
+        self.client.force_login(other_user)
+        self.assertEqual(self.client.post(url).status_code, 404)
+
+        operator = User.objects.create_user(username='operador-serie', password='senha12345')
+        BusinessOwner.objects.create(user=operator, business=self.business)
+        operator.groups.add(Group.objects.get_or_create(name=OPERATOR_GROUP_NAME)[0])
+        self.client.force_login(operator)
+        self.assertEqual(self.client.post(url).status_code, 403)
+
+        csrf_client = Client(enforce_csrf_checks=True)
+        csrf_client.force_login(self.user)
+        self.assertEqual(csrf_client.post(url).status_code, 403)
+        series.refresh_from_db()
+        self.assertIsNone(series.deleted_at)
 
 
 class ReceiveFlowTests(ScheduledBase):
@@ -219,11 +390,9 @@ class EditAndDeleteTests(ScheduledBase):
         single = create_single_scheduled(
             self.business, self.user, 'Avulsa', Decimal('100.00'), self.today
         )
-        with self.assertRaises(ValidationError):
-            delete_scheduled(single, self.user)
-        cancel_scheduled(single)
         delete_scheduled(single, self.user)
         single.refresh_from_db()
+        self.assertEqual(single.status, ScheduledRevenue.STATUS_CANCELLED)
         self.assertIsNotNone(single.deleted_at)
         self.assertEqual(single.deleted_by, self.user)
 

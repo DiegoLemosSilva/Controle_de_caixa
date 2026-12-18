@@ -76,9 +76,9 @@
 {% endif %}
 
 {# ——— Formulário de lançamento ——— #}
-<div class="card rv-launch-card mb-3">
-    <div class="card-header">Lançar receita</div>
-    <div class="card-body">
+<details class="rv-manage-panel rv-launch-panel mb-3"{% if form.errors %} open{% endif %}>
+    <summary>&#43; Lançar receita</summary>
+    <div class="rv-manage-panel__body">
         <form method="post" action="{% url 'revenues:revenue_create' %}" id="revenue-form" novalidate>
             {% csrf_token %}
             {% if form.errors %}
@@ -168,7 +168,7 @@
             <button type="submit" class="btn btn-primary w-100">Lançar</button>
         </form>
     </div>
-</div>
+</details>
 
 {# ——— Gestão (maquininhas e recorrências) — somente gestor ——— #}
 {% if not is_operator %}
@@ -256,7 +256,15 @@
                 <input type="hidden" name="inline" value="1">
                 <input type="hidden" name="year" value="{{ year }}">
                 <input type="hidden" name="month" value="{{ month }}">
-                <button type="submit" class="btn btn-sm btn-outline-danger">Cancelar previsões futuras e pausar</button>
+                <button type="submit" class="btn btn-sm btn-outline-danger">Cancelar recorrência a partir de {{ month_label }}/{{ year }}</button>
+            </form>
+            {% else %}
+            <form method="post" action="{% url 'revenues:scheduled_series_delete' series.pk %}" class="js-confirm-series-delete mt-1">
+                {% csrf_token %}
+                <input type="hidden" name="inline" value="1">
+                <input type="hidden" name="year" value="{{ year }}">
+                <input type="hidden" name="month" value="{{ month }}">
+                <button type="submit" class="btn btn-sm btn-danger">Excluir recorrência e lançamentos</button>
             </form>
             {% endif %}
         </details>
@@ -377,9 +385,9 @@
                         <button type="submit" class="btn btn-sm btn-outline-warning rv-entry__action-btn">Desfazer</button>
                     </form>
                     {% endif %}
-                    <form method="post" action="{% url 'revenues:revenue_cancel' revenue.pk %}" class="js-confirm-cancel">
+                    <form method="post" action="{% url 'revenues:revenue_delete' revenue.pk %}" class="js-confirm-delete">
                         {% csrf_token %}
-                        <button type="submit" class="btn btn-sm btn-outline-danger rv-entry__action-btn">Cancelar</button>
+                        <button type="submit" class="btn btn-sm btn-danger rv-entry__action-btn">Excluir</button>
                     </form>
                 {% else %}
                     <form method="post" action="{% url 'revenues:revenue_delete' revenue.pk %}" class="js-confirm-delete">
@@ -446,12 +454,12 @@
                         <button type="submit" class="btn btn-sm btn-primary">Salvar</button>
                     </form>
                 </details>
-                <form method="post" action="{% url 'revenues:scheduled_cancel' scheduled.pk %}" class="js-confirm-cancel">
+                <form method="post" action="{% url 'revenues:scheduled_delete' scheduled.pk %}" class="js-confirm-delete">
                     {% csrf_token %}
                     <input type="hidden" name="inline" value="1">
                     <input type="hidden" name="year" value="{{ year }}">
                     <input type="hidden" name="month" value="{{ month }}">
-                    <button type="submit" class="btn btn-sm btn-outline-danger rv-entry__action-btn">Cancelar</button>
+                    <button type="submit" class="btn btn-sm btn-danger rv-entry__action-btn">Excluir</button>
                 </form>
                 {% endif %}
             </div>
@@ -482,5 +490,5 @@
 
 {% block extra_scripts %}
 {{ machines_rates|json_script:"machines-rates" }}
-<script src="{% static 'js/revenues/revenue_form.js' %}?v=2" defer></script>
+<script src="{% static 'js/revenues/revenue_form.js' %}?v=4" defer></script>
 {% endblock %}
