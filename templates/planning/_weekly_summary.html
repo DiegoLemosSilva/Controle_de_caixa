@@ -1,29 +1,37 @@
-<section class="annual-summary mb-4" aria-labelledby="weekly-summary-title">
-    <div class="annual-summary__heading">
-        <div>
-            <p class="annual-summary__eyebrow">Planejamento financeiro</p>
-            <h2 id="weekly-summary-title">Visão semanal <span>{{ month_label }} {{ year }}</span></h2>
-            <p class="annual-summary__description">Semanas de segunda a domingo, considerando somente os dias deste mês.</p>
-        </div>
-        <p class="annual-summary__note">A receita líquida vem das Receitas lançadas (após taxas); gastos são apresentados pela data prevista da conta.</p>
-    </div>
-    <div class="annual-summary__grid">
+<section class="mb-3" aria-labelledby="weekly-summary-title">
+    <h2 id="weekly-summary-title" class="h5 mb-1">Visão semanal <span class="pl-muted">{{ month_label }} {{ year }}</span></h2>
+    <p class="pl-footnote mt-0">Semanas de segunda a domingo, considerando somente os dias deste mês.</p>
+
+    <div class="pl-weeks">
         {% for item in weekly_summary %}
-        <article class="annual-month">
-            <div class="annual-month__header">
+        <article class="pl-week">
+            <div class="pl-week__head">
                 <strong>{{ item.start|date:"d/m" }} a {{ item.end|date:"d/m" }}</strong>
-                <span class="annual-month__status">{{ item.status }}</span>
+                <span class="pl-week__status">{{ item.status }}</span>
             </div>
-            <table class="annual-month__table">
-                <thead><tr><th scope="col"><span class="visually-hidden">Indicador</span></th><th scope="col">Planejado</th><th scope="col">Realizado</th></tr></thead>
-                <tbody>
-                    <tr><th scope="row">Receita líquida</th><td>R$ {{ item.revenue.total_planned|floatformat:2 }}</td><td>{% if item.status == 'Pendente' %}<span class="annual-month__pending">Pendente</span>{% else %}R$ {{ item.revenue.total_actual|floatformat:2 }}{% endif %}</td></tr>
-                    <tr><th scope="row">Gastos</th><td>R$ {{ item.expenses.total_planned|floatformat:2 }}</td><td>R$ {{ item.expenses.total_actual|floatformat:2 }}</td></tr>
-                    <tr class="annual-month__net"><th scope="row">Resultado</th><td>R$ {{ item.net.total_planned|floatformat:2 }}</td><td>{% if item.status == 'Pendente' %}<span class="annual-month__pending">Pendente</span>{% else %}R$ {{ item.net.total_actual|floatformat:2 }}{% endif %}</td></tr>
-                </tbody>
-            </table>
+
+            <div class="pl-week__row">
+                <span>Receita líquida<small>Planejado R$ {{ item.revenue.total_planned|floatformat:2 }}</small></span>
+                <span class="pl-num text-end">
+                    {% if item.status == 'Pendente' %}<span class="pl-muted">Pendente</span>{% else %}<strong>R$ {{ item.revenue.total_actual|floatformat:2 }}</strong>{% endif %}
+                </span>
+            </div>
+            <progress class="pl-bar mb-2" max="100" value="{{ item.revenue.progress }}" aria-label="Receita da semana sobre a meta">{{ item.revenue.progress }}%</progress>
+
+            <div class="pl-week__row">
+                <span>Gastos<small>Planejado R$ {{ item.expenses.total_planned|floatformat:2 }}</small></span>
+                <span class="pl-num text-end"><strong>R$ {{ item.expenses.total_actual|floatformat:2 }}</strong></span>
+            </div>
+            <progress class="pl-bar pl-bar--expenses mb-2" max="100" value="{{ item.expenses.progress }}" aria-label="Gastos da semana sobre a meta">{{ item.expenses.progress }}%</progress>
+
+            <div class="pl-week__row pl-week__row--net">
+                <span>Resultado<small>Planejado R$ {{ item.net.total_planned|floatformat:2 }}</small></span>
+                <span class="pl-num text-end">
+                    {% if item.status == 'Pendente' %}<span class="pl-muted">Pendente</span>{% else %}<span class="{% if item.net.total_actual < 0 %}pl-bad{% else %}pl-good{% endif %}">R$ {{ item.net.total_actual|floatformat:2 }}</span>{% endif %}
+                </span>
+            </div>
         </article>
         {% endfor %}
     </div>
-    <p class="annual-summary__footnote">A receita líquida parcial considera somente as receitas lançadas até hoje. Gastos incluem pagamentos registrados para datas previstas futuras.</p>
+    <p class="pl-footnote">A receita líquida vem das Receitas lançadas (após taxas) e considera somente os dias até hoje. Gastos são apresentados pela data prevista da conta e incluem pagamentos registrados para datas futuras.</p>
 </section>

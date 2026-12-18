@@ -1,0 +1,74 @@
+{% load l10n %}
+<div class="pl-filter-bar" role="group" aria-label="Filtrar dias">
+    <button type="button" class="pl-filter-chip pl-filter-chip--active" data-filter="all">Todos</button>
+    <button type="button" class="pl-filter-chip" data-filter="upcoming">Hoje em diante</button>
+    <button type="button" class="pl-filter-chip" data-filter="below">Abaixo da meta</button>
+    <button type="button" class="pl-filter-chip" data-filter="pending">Pendentes</button>
+</div>
+
+<div class="pl-days">
+    {% for row in merged_rows %}
+    <button
+        type="button"
+        class="pl-day js-edit-day-card{% if row.is_today %} pl-day--today{% endif %}"
+        {% if row.is_today %}id="pl-today"{% endif %}
+        data-date="{{ row.date|date:'Y-m-d' }}"
+        data-date-display="{{ row.date|date:'d/m/Y' }}"
+        data-revenue-planned="{{ row.revenue.planned|unlocalize }}"
+        data-expenses-planned="{{ row.expenses.planned|unlocalize }}"
+        data-upcoming="{% if row.is_today or row.is_future %}1{% else %}0{% endif %}"
+        data-below="{% if not row.revenue.is_pending and row.revenue.planned > 0 and row.revenue.difference < 0 %}1{% else %}0{% endif %}"
+        data-pending="{% if row.revenue.is_pending %}1{% else %}0{% endif %}"
+        aria-label="Editar previsão de {{ row.date|date:'d/m/Y' }}"
+    >
+        <span class="pl-day__head">
+            <span class="pl-day__date">
+                <span class="pl-day__weekday">{{ row.date|date:"D" }}</span>
+                <span>{{ row.date|date:"d/m" }}</span>
+                {% if row.is_today %}<span class="pl-badge pl-badge--today">Hoje</span>{% endif %}
+                {% if row.revenue.is_pending %}<span class="pl-badge pl-badge--pending">Pendente</span>{% endif %}
+            </span>
+            <span class="pl-day__result">
+                Resultado
+                {% if row.result_actual is not None %}
+                <strong class="pl-num {% if row.result_actual < 0 %}pl-bad{% elif row.result_actual > 0 %}pl-good{% endif %}">R$ {{ row.result_actual|floatformat:2 }}</strong>
+                {% else %}
+                <strong class="pl-num pl-muted">R$ {{ row.result_planned|floatformat:2 }} <small>(prev.)</small></strong>
+                {% endif %}
+            </span>
+        </span>
+
+        <span class="pl-day__line d-block">
+            <span class="pl-day__line-head">
+                <span class="pl-day__line-label">Receita líquida</span>
+                <span class="pl-day__line-values pl-num">
+                    {% if row.revenue.is_pending %}
+                    <small>Planejado</small> R$ {{ row.revenue.planned|floatformat:2 }}
+                    {% else %}
+                    <strong>R$ {{ row.revenue.actual|floatformat:2 }}</strong> <small>de R$ {{ row.revenue.planned|floatformat:2 }}</small>
+                    {% endif %}
+                </span>
+            </span>
+            <progress class="pl-bar" max="100" value="{{ row.revenue_progress }}" aria-label="Receita do dia sobre a meta">{{ row.revenue_progress }}%</progress>
+            {% if row.revenue.difference is not None %}
+            <span class="pl-day__diff pl-num d-block {% if row.revenue.difference > 0 %}pl-good{% elif row.revenue.difference < 0 %}pl-bad{% endif %}">Diferença R$ {{ row.revenue.difference|floatformat:2 }}</span>
+            {% endif %}
+        </span>
+
+        <span class="pl-day__line d-block">
+            <span class="pl-day__line-head">
+                <span class="pl-day__line-label">Gastos</span>
+                <span class="pl-day__line-values pl-num">
+                    <strong>R$ {{ row.expenses.actual|floatformat:2 }}</strong> <small>de R$ {{ row.expenses.planned|floatformat:2 }}</small>
+                </span>
+            </span>
+            <progress class="pl-bar pl-bar--expenses" max="100" value="{{ row.expenses_progress }}" aria-label="Gastos do dia sobre a meta">{{ row.expenses_progress }}%</progress>
+            {% if row.expenses.difference is not None %}
+            <span class="pl-day__diff pl-num d-block {% if row.expenses.difference < 0 %}pl-good{% elif row.expenses.difference > 0 %}pl-bad{% endif %}">Diferença R$ {{ row.expenses.difference|floatformat:2 }}</span>
+            {% endif %}
+        </span>
+
+        <span class="pl-day__edit-hint d-block">Toque para editar a previsão</span>
+    </button>
+    {% endfor %}
+</div>

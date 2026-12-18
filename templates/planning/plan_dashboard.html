@@ -5,307 +5,88 @@
 
 {% block extra_head %}
 <link rel="stylesheet" href="{% static 'css/planning/annual.css' %}">
+<link rel="stylesheet" href="{% static 'css/planning/planning.css' %}?v=1">
+<link rel="stylesheet" href="{% static 'css/planning/planning-days.css' %}?v=1">
 {% endblock %}
 
 {% block content %}
-<h1 class="h3 mb-3">Planejamento financeiro</h1>
+<div class="planning-page">
+    <h1 class="pl-title">Planejamento financeiro</h1>
 
-<nav class="planning-views mb-4" aria-label="Visões do planejamento">
-    <a class="planning-view{% if selected_view == 'daily' %} planning-view--active{% endif %}" href="?year={{ year }}&month={{ month }}&view=daily"{% if selected_view == 'daily' %} aria-current="page"{% endif %}><strong>Diária</strong><span>Detalhamento por dia</span></a>
-    <a class="planning-view{% if selected_view == 'weekly' %} planning-view--active{% endif %}" href="?year={{ year }}&month={{ month }}&view=weekly"{% if selected_view == 'weekly' %} aria-current="page"{% endif %}><strong>Semanal</strong><span>Resumo por semana</span></a>
-    <a class="planning-view{% if selected_view == 'annual' %} planning-view--active{% endif %}" href="?year={{ year }}&month={{ month }}&view=annual"{% if selected_view == 'annual' %} aria-current="page"{% endif %}><strong>Anual</strong><span>Comparação dos meses</span></a>
-</nav>
+    <nav class="pl-month-nav" aria-label="Navegação de mês">
+        <a class="pl-month-nav__btn" href="?year={{ previous_year }}&month={{ previous_month }}&view={{ selected_view }}" aria-label="Mês anterior">&#8249;</a>
+        <span class="pl-month-nav__label">{{ month_label }} de {{ year }}</span>
+        <a class="pl-month-nav__btn" href="?year={{ next_year }}&month={{ next_month }}&view={{ selected_view }}" aria-label="Próximo mês">&#8250;</a>
+    </nav>
 
-<div class="d-flex justify-content-between align-items-center mb-4">
-    <a
-        class="btn btn-outline-secondary btn-sm"
-        href="?year={{ previous_year }}&month={{ previous_month }}&view={{ selected_view }}"
-        aria-label="Mês anterior"
-    >
-        &laquo; Anterior
-    </a>
-    <span class="fw-bold fs-5 text-center">{{ month_label }} de {{ year }}</span>
-    <a
-        class="btn btn-outline-secondary btn-sm"
-        href="?year={{ next_year }}&month={{ next_month }}&view={{ selected_view }}"
-        aria-label="Próximo mês"
-    >
-        Próximo &raquo;
-    </a>
-</div>
+    <nav class="pl-segment" aria-label="Visões do planejamento">
+        <a class="pl-segment__item{% if selected_view == 'daily' %} pl-segment__item--active{% endif %}" href="?year={{ year }}&month={{ month }}&view=daily"{% if selected_view == 'daily' %} aria-current="page"{% endif %}>Diária</a>
+        <a class="pl-segment__item{% if selected_view == 'weekly' %} pl-segment__item--active{% endif %}" href="?year={{ year }}&month={{ month }}&view=weekly"{% if selected_view == 'weekly' %} aria-current="page"{% endif %}>Semanal</a>
+        <a class="pl-segment__item{% if selected_view == 'annual' %} pl-segment__item--active{% endif %}" href="?year={{ year }}&month={{ month }}&view=annual"{% if selected_view == 'annual' %} aria-current="page"{% endif %}>Anual</a>
+    </nav>
 
-<!-- Resumos do mês lado a lado -->
-<div class="row g-3 mb-4">
-    <div class="col-12 col-lg-4">
-        <div class="card border-success h-100">
-            <div class="card-header bg-success text-white d-flex justify-content-between align-items-center">
-                <span class="fw-bold">Receita líquida</span>
-                <button
-                    type="button" class="btn btn-sm btn-light"
-                    data-bs-toggle="modal" data-bs-target="#config-{{ revenue_indicator }}"
-                >
-                    Configurar metas
-                </button>
+    {% include "planning/_summary_cards.html" %}
+
+    {% if selected_view == 'annual' %}
+        {% include "planning/_annual_summary.html" %}
+    {% elif selected_view == 'weekly' %}
+        {% include "planning/_weekly_summary.html" %}
+    {% else %}
+        {% include "planning/_daily_cards.html" %}
+    {% endif %}
+
+    <!-- Bottom sheets de metas -->
+    <div class="offcanvas offcanvas-bottom" tabindex="-1" id="config-{{ revenue_indicator }}" aria-labelledby="config-title-{{ revenue_indicator }}">
+        <div class="offcanvas-header">
+            <h2 class="offcanvas-title h5" id="config-title-{{ revenue_indicator }}">Metas &mdash; Receita líquida</h2>
+            <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Fechar"></button>
+        </div>
+        <div class="offcanvas-body">
+            {% include "planning/_config_panel.html" with indicator=revenue_indicator %}
+        </div>
+    </div>
+
+    <div class="offcanvas offcanvas-bottom" tabindex="-1" id="config-{{ expenses_indicator }}" aria-labelledby="config-title-{{ expenses_indicator }}">
+        <div class="offcanvas-header">
+            <h2 class="offcanvas-title h5" id="config-title-{{ expenses_indicator }}">Metas &mdash; Gastos</h2>
+            <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Fechar"></button>
+        </div>
+        <div class="offcanvas-body">
+            {% include "planning/_config_panel.html" with indicator=expenses_indicator %}
+        </div>
+    </div>
+
+    {% if selected_view == 'daily' %}
+    <!-- Bottom sheet: edição conjunta da previsão do dia -->
+    <div class="offcanvas offcanvas-bottom" tabindex="-1" id="editDaySheet" aria-labelledby="edit-day-title">
+        <form method="post" action="{% url 'planning:set_day_plan' %}" class="d-flex flex-column h-100">
+            {% csrf_token %}
+            <input type="hidden" name="year" value="{{ year }}">
+            <input type="hidden" name="month" value="{{ month }}">
+            <input type="hidden" name="view" value="{{ selected_view }}">
+            <input type="hidden" name="date" id="edit-day-date" value="">
+            <div class="offcanvas-header">
+                <h2 class="offcanvas-title h5" id="edit-day-title">Previsão do dia</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Fechar"></button>
             </div>
-            <div class="card-body">
-                <div class="row g-2 text-center mb-2">
-                    <div class="col-6">
-                        <div class="small text-muted">Planejado</div>
-                        <div class="fw-bold">R$ {{ revenue_summary.total_planned|floatformat:2 }}</div>
-                    </div>
-                    <div class="col-6">
-                        <div class="small text-muted">Realizado</div>
-                        <div class="fw-bold text-success">R$ {{ revenue_summary.total_actual|floatformat:2 }}</div>
-                    </div>
+            <div class="offcanvas-body">
+                <label class="pl-sheet__label" for="edit-day-revenue">Receita líquida planejada (R$)</label>
+                <input type="number" step="0.01" min="0" inputmode="decimal" name="revenue_amount" id="edit-day-revenue" class="form-control pl-sheet__input mb-3" required>
+                <label class="pl-sheet__label" for="edit-day-expenses">Gastos planejados (R$)</label>
+                <input type="number" step="0.01" min="0" inputmode="decimal" name="expenses_amount" id="edit-day-expenses" class="form-control pl-sheet__input" required>
+                <div class="pl-sheet__actions">
+                    <button type="submit" class="btn btn-primary">Salvar previsão</button>
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="offcanvas">Cancelar</button>
                 </div>
-                {% if revenue_summary.percentage is not None %}
-                <p class="text-center small mb-0">
-                    Diferença:
-                    <span class="fw-bold {% if revenue_summary.difference > 0 %}text-success{% elif revenue_summary.difference < 0 %}text-danger{% endif %}">
-                        R$ {{ revenue_summary.difference|floatformat:2 }} ({{ revenue_summary.percentage|floatformat:1 }}%)
-                    </span>
-                </p>
-                {% endif %}
             </div>
-        </div>
+        </form>
     </div>
-
-    <div class="col-12 col-lg-4">
-        <div class="card border-danger h-100">
-            <div class="card-header bg-danger text-white d-flex justify-content-between align-items-center">
-                <span class="fw-bold">Gastos</span>
-                <button
-                    type="button" class="btn btn-sm btn-light"
-                    data-bs-toggle="modal" data-bs-target="#config-{{ expenses_indicator }}"
-                >
-                    Configurar metas
-                </button>
-            </div>
-            <div class="card-body">
-                <div class="row g-2 text-center mb-2">
-                    <div class="col-6">
-                        <div class="small text-muted">Planejado</div>
-                        <div class="fw-bold">R$ {{ expenses_summary.total_planned|floatformat:2 }}</div>
-                    </div>
-                    <div class="col-6">
-                        <div class="small text-muted">Realizado</div>
-                        <div class="fw-bold text-danger">R$ {{ expenses_summary.total_actual|floatformat:2 }}</div>
-                    </div>
-                </div>
-                {% if expenses_summary.percentage is not None %}
-                <p class="text-center small mb-0">
-                    Diferença:
-                    <span class="fw-bold {% if expenses_summary.difference > 0 %}text-danger{% elif expenses_summary.difference < 0 %}text-success{% endif %}">
-                        R$ {{ expenses_summary.difference|floatformat:2 }} ({{ expenses_summary.percentage|floatformat:1 }}%)
-                    </span>
-                </p>
-                {% endif %}
-            </div>
-        </div>
-    </div>
-
-    <div class="col-12 col-lg-4">
-        <div class="card border-primary h-100">
-            <div class="card-header bg-primary text-white">
-                <span class="fw-bold">Resultado (Receita líquida &minus; Gastos)</span>
-            </div>
-            <div class="card-body">
-                <div class="row g-2 text-center mb-2">
-                    <div class="col-6">
-                        <div class="small text-muted">Planejado</div>
-                        <div class="fw-bold">R$ {{ net_summary.total_planned|floatformat:2 }}</div>
-                    </div>
-                    <div class="col-6">
-                        <div class="small text-muted">Realizado</div>
-                        <div class="fw-bold {% if net_summary.total_actual >= 0 %}text-success{% else %}text-danger{% endif %}">
-                            R$ {{ net_summary.total_actual|floatformat:2 }}
-                        </div>
-                    </div>
-                </div>
-                {% if net_summary.percentage is not None %}
-                <p class="text-center small mb-0">
-                    Diferença:
-                    <span class="fw-bold {% if net_summary.difference > 0 %}text-success{% elif net_summary.difference < 0 %}text-danger{% endif %}">
-                        R$ {{ net_summary.difference|floatformat:2 }} ({{ net_summary.percentage|floatformat:1 }}%)
-                    </span>
-                </p>
-                {% endif %}
-                <p class="text-center small text-muted mb-0 mt-1">
-                    Calculado automaticamente a partir da Receita líquida e dos Gastos.
-                </p>
-            </div>
-        </div>
-    </div>
-</div>
-
-<!-- Modais de configuração de metas -->
-<div class="modal fade" id="config-{{ revenue_indicator }}" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog">
-        <div class="modal-content">
-            <div class="modal-header bg-success text-white">
-                <h5 class="modal-title">Configurar metas - Receita líquida</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-            </div>
-            <div class="modal-body">
-                {% include "planning/_config_panel.html" with indicator=revenue_indicator %}
-            </div>
-        </div>
-    </div>
-</div>
-
-<div class="modal fade" id="config-{{ expenses_indicator }}" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog">
-        <div class="modal-content">
-            <div class="modal-header bg-danger text-white">
-                <h5 class="modal-title">Configurar metas - Gastos</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-            </div>
-            <div class="modal-body">
-                {% include "planning/_config_panel.html" with indicator=expenses_indicator %}
-            </div>
-        </div>
-    </div>
-</div>
-
-{% if selected_view == 'annual' %}
-    {% include "planning/_annual_summary.html" %}
-{% elif selected_view == 'weekly' %}
-    {% include "planning/_weekly_summary.html" %}
-{% else %}
-<!-- Tabela única: dia compartilhado entre Receita líquida e Gastos -->
-<div class="card">
-    <div class="card-body p-0">
-        <div class="table-responsive">
-            <table class="table table-sm table-striped align-middle mb-0">
-                <thead>
-                    <tr>
-                        <th rowspan="2" class="align-middle">Dia</th>
-                        <th rowspan="2" class="align-middle">Data</th>
-                        <th colspan="4" class="text-center bg-success-subtle">Receita líquida</th>
-                        <th colspan="4" class="text-center bg-danger-subtle">Gastos</th>
-                    </tr>
-                    <tr>
-                        <th class="text-end bg-success-subtle">Planej.</th>
-                        <th class="text-end bg-success-subtle">Real.</th>
-                        <th class="text-end bg-success-subtle">Dif.</th>
-                        <th class="text-center bg-success-subtle">&nbsp;</th>
-                        <th class="text-end bg-danger-subtle">Planej.</th>
-                        <th class="text-end bg-danger-subtle">Real.</th>
-                        <th class="text-end bg-danger-subtle">Dif.</th>
-                        <th class="text-center bg-danger-subtle">&nbsp;</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {% for row in merged_rows %}
-                    <tr>
-                        <td class="text-capitalize">{{ row.date|date:"D" }}</td>
-                        <td>{{ row.date|date:"d/m" }}</td>
-
-                        <!-- Receita líquida -->
-                        <td class="text-end">R$ {{ row.revenue.planned|floatformat:2 }}</td>
-                        <td class="text-end">
-                            {% if row.revenue.is_pending %}
-                                <span class="text-muted">Pendente</span>
-                            {% else %}
-                                R$ {{ row.revenue.actual|floatformat:2 }}
-                            {% endif %}
-                        </td>
-                        <td class="text-end">
-                            {% if row.revenue.difference is not None %}
-                                <span class="{% if row.revenue.difference > 0 %}text-success{% elif row.revenue.difference < 0 %}text-danger{% endif %}">
-                                    R$ {{ row.revenue.difference|floatformat:2 }}
-                                </span>
-                            {% else %}
-                                -
-                            {% endif %}
-                        </td>
-                        <td class="text-center">
-                            <button
-                                type="button" class="btn btn-sm btn-outline-success js-edit-day-card"
-                                data-indicator="{{ revenue_indicator }}"
-                                data-date="{{ row.date|date:'Y-m-d' }}"
-                                data-date-display="{{ row.date|date:'d/m' }}"
-                                data-planned="{{ row.revenue.planned|floatformat:2 }}"
-                                data-label="Receita líquida"
-                            >
-                                Editar
-                            </button>
-                        </td>
-
-                        <!-- Gastos -->
-                        <td class="text-end">R$ {{ row.expenses.planned|floatformat:2 }}</td>
-                        <td class="text-end">
-                            {% if row.expenses.is_pending %}
-                                <span class="text-muted">Pendente</span>
-                            {% else %}
-                                R$ {{ row.expenses.actual|floatformat:2 }}
-                            {% endif %}
-                        </td>
-                        <td class="text-end">
-                            {% if row.expenses.difference is not None %}
-                                <span class="{% if row.expenses.difference < 0 %}text-success{% elif row.expenses.difference > 0 %}text-danger{% endif %}">
-                                    R$ {{ row.expenses.difference|floatformat:2 }}
-                                </span>
-                            {% else %}
-                                -
-                            {% endif %}
-                        </td>
-                        <td class="text-center">
-                            <button
-                                type="button" class="btn btn-sm btn-outline-danger js-edit-day-card"
-                                data-indicator="{{ expenses_indicator }}"
-                                data-date="{{ row.date|date:'Y-m-d' }}"
-                                data-date-display="{{ row.date|date:'d/m' }}"
-                                data-planned="{{ row.expenses.planned|floatformat:2 }}"
-                                data-label="Gastos"
-                            >
-                                Editar
-                            </button>
-                        </td>
-                    </tr>
-                    {% endfor %}
-                </tbody>
-            </table>
-        </div>
-    </div>
-</div>
-
-{% endif %}
-
-<!-- Modal de edição de dia específico -->
-<div class="modal fade" id="editDayModal" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog">
-        <div class="modal-content">
-            <form method="post" action="{% url 'planning:set_daily_value' %}">
-                {% csrf_token %}
-                <input type="hidden" name="year" value="{{ year }}">
-                <input type="hidden" name="month" value="{{ month }}">
-                <input type="hidden" name="view" value="{{ selected_view }}">
-                <input type="hidden" name="indicator" id="edit-day-indicator" value="">
-                <input type="hidden" name="date" id="edit-day-date" value="">
-                <div class="modal-header">
-                    <h5 class="modal-title" id="edit-day-title">Editar previsão do dia</h5>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-                </div>
-                <div class="modal-body">
-                    <label class="form-label">Valor planejado</label>
-                    <input
-                        type="number" step="0.01" min="0" name="amount"
-                        id="edit-day-amount" class="form-control" required
-                    >
-                </div>
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
-                    <button type="submit" class="btn btn-primary">Salvar</button>
-                </div>
-            </form>
-        </div>
-    </div>
+    {% endif %}
 </div>
 {% endblock %}
 
 {% block extra_scripts %}
-<script src="{% static 'js/planning/plan_dashboard.js' %}" defer></script>
+<script src="{% static 'js/planning/plan_dashboard.js' %}?v=2" defer></script>
 {% if selected_view == 'annual' %}
 <script src="{% static 'js/vendor/echarts/echarts.min.js' %}" defer></script>
 <script src="{% static 'js/planning/annual_charts.js' %}" defer></script>

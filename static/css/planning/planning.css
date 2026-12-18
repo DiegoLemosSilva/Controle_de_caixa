@@ -1,0 +1,310 @@
+/* Planejamento: tokens e componentes base (mesmo padrão de Receitas) */
+.planning-page {
+    --pl-radius: 1rem;
+    --pl-radius-sm: .6rem;
+    --pl-shadow: 0 2px 16px rgba(18, 38, 68, .08);
+    --pl-shadow-sm: 0 1px 6px rgba(18, 38, 68, .06);
+    --pl-border: #e1e9f2;
+    --pl-bg-card: #fff;
+    --pl-bg-subtle: #f4f7fb;
+    --pl-green: #0a7c5e;
+    --pl-green-bg: #ecfdf8;
+    --pl-amber: #b35e00;
+    --pl-amber-bg: #fff9ec;
+    --pl-red: #c0392b;
+    --pl-red-bg: #fdf2f2;
+    --pl-blue: #0d6efd;
+    --pl-grey: #8294a8;
+    --pl-text: #1a2d44;
+    --pl-text-soft: #526376;
+    --pl-tap: 44px;
+    color: var(--pl-text);
+}
+
+.planning-page .pl-num {
+    font-variant-numeric: tabular-nums;
+    letter-spacing: .01em;
+}
+
+.planning-page :focus-visible {
+    outline: 3px solid var(--pl-blue);
+    outline-offset: 3px;
+}
+
+.pl-title {
+    font-size: 1.25rem;
+    font-weight: 700;
+    margin: 0 0 .75rem;
+}
+
+/* Navegação de mês */
+.pl-month-nav {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .5rem;
+    margin-bottom: .9rem;
+}
+
+.pl-month-nav__btn {
+    min-width: var(--pl-tap);
+    min-height: var(--pl-tap);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid var(--pl-border);
+    border-radius: var(--pl-radius-sm);
+    background: var(--pl-bg-card);
+    font-size: 1.15rem;
+    color: var(--pl-text);
+    text-decoration: none;
+    transition: background .15s, border-color .15s;
+}
+
+.pl-month-nav__btn:hover {
+    background: var(--pl-bg-subtle);
+    border-color: #b0c0d6;
+    color: var(--pl-text);
+}
+
+.pl-month-nav__label {
+    flex: 1;
+    text-align: center;
+    font-size: 1rem;
+    font-weight: 700;
+}
+
+/* Seletor de visão (segmentado) */
+.pl-segment {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: .25rem;
+    padding: .25rem;
+    margin-bottom: 1rem;
+    border: 1px solid var(--pl-border);
+    border-radius: var(--pl-radius);
+    background: var(--pl-bg-subtle);
+}
+
+.pl-segment__item {
+    min-height: var(--pl-tap);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: .8rem;
+    color: var(--pl-text-soft);
+    font-size: .88rem;
+    font-weight: 600;
+    text-decoration: none;
+    transition: background .15s, color .15s, box-shadow .15s;
+}
+
+.pl-segment__item:hover {
+    color: var(--pl-text);
+}
+
+.pl-segment__item--active {
+    background: var(--pl-bg-card);
+    color: var(--pl-blue);
+    box-shadow: var(--pl-shadow-sm);
+}
+
+/* Barra de progresso */
+.pl-bar {
+    display: block;
+    width: 100%;
+    height: 6px;
+    overflow: hidden;
+    border: 0;
+    border-radius: 100px;
+    background: #e6edf5;
+    -webkit-appearance: none;
+    appearance: none;
+    color: var(--pl-green);
+}
+
+.pl-bar::-webkit-progress-bar {
+    border-radius: 100px;
+    background: #e6edf5;
+}
+
+.pl-bar::-webkit-progress-value {
+    border-radius: 100px;
+    background: var(--pl-green);
+    transition: width .3s ease;
+}
+
+.pl-bar::-moz-progress-bar {
+    border-radius: 100px;
+    background: var(--pl-green);
+}
+
+.pl-bar--expenses {
+    color: var(--pl-red);
+}
+
+.pl-bar--expenses::-webkit-progress-value {
+    background: var(--pl-red);
+}
+
+.pl-bar--expenses::-moz-progress-bar {
+    background: var(--pl-red);
+}
+
+/* Cartão-herói: resultado do mês */
+.pl-hero {
+    margin-bottom: .9rem;
+    padding: 1.3rem 1.3rem 1.1rem;
+    border-radius: var(--pl-radius);
+    background: linear-gradient(135deg, #0d4f7c 0%, #0d6efd 100%);
+    color: #fff;
+    box-shadow: var(--pl-shadow);
+}
+
+.pl-hero__label {
+    font-size: .78rem;
+    font-weight: 600;
+    letter-spacing: .07em;
+    text-transform: uppercase;
+    opacity: .85;
+}
+
+.pl-hero__value {
+    margin: .25rem 0 .55rem;
+    font-size: 2rem;
+    font-weight: 700;
+    line-height: 1.1;
+}
+
+.pl-hero__meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .5rem 1rem;
+    font-size: .84rem;
+}
+
+.pl-hero__chip {
+    display: inline-flex;
+    padding: .2rem .65rem;
+    border-radius: 100px;
+    background: rgba(255, 255, 255, .18);
+    font-weight: 700;
+}
+
+.pl-hero .pl-bar {
+    margin-top: .8rem;
+    background: rgba(255, 255, 255, .25);
+    color: #fff;
+}
+
+.pl-hero .pl-bar::-webkit-progress-bar {
+    background: rgba(255, 255, 255, .25);
+}
+
+.pl-hero .pl-bar::-webkit-progress-value,
+.pl-hero .pl-bar::-moz-progress-bar {
+    background: #fff;
+}
+
+/* Mini-cartões de indicador */
+.pl-kpis {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: .7rem;
+    margin-bottom: 1rem;
+}
+
+.pl-kpi {
+    min-width: 0;
+    padding: .9rem .9rem .8rem;
+    border: 1px solid var(--pl-border);
+    border-top-width: 4px;
+    border-radius: var(--pl-radius);
+    background: var(--pl-bg-card);
+    box-shadow: var(--pl-shadow-sm);
+}
+
+.pl-kpi--revenue {
+    border-top-color: var(--pl-green);
+}
+
+.pl-kpi--expenses {
+    border-top-color: var(--pl-red);
+}
+
+.pl-kpi__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .4rem;
+    margin-bottom: .4rem;
+}
+
+.pl-kpi__title {
+    color: var(--pl-text-soft);
+    font-size: .8rem;
+    font-weight: 700;
+}
+
+.pl-kpi__goal-btn {
+    min-height: 32px;
+    padding: .15rem .6rem;
+    border: 1px solid var(--pl-border);
+    border-radius: 100px;
+    background: var(--pl-bg-subtle);
+    color: var(--pl-text-soft);
+    font-size: .74rem;
+    font-weight: 700;
+}
+
+.pl-kpi__goal-btn:hover {
+    border-color: var(--pl-blue);
+    color: var(--pl-blue);
+}
+
+.pl-kpi__value {
+    font-size: 1.15rem;
+    font-weight: 700;
+    line-height: 1.2;
+}
+
+.pl-kpi--revenue .pl-kpi__value {
+    color: var(--pl-green);
+}
+
+.pl-kpi--expenses .pl-kpi__value {
+    color: var(--pl-red);
+}
+
+.pl-kpi__planned {
+    margin: .1rem 0 .5rem;
+    color: var(--pl-text-soft);
+    font-size: .76rem;
+}
+
+.pl-kpi__diff {
+    margin: .45rem 0 0;
+    font-size: .76rem;
+    font-weight: 600;
+}
+
+.pl-good {
+    color: var(--pl-green);
+}
+
+.pl-bad {
+    color: var(--pl-red);
+}
+
+.pl-muted {
+    color: var(--pl-grey);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .pl-month-nav__btn,
+    .pl-segment__item,
+    .pl-bar::-webkit-progress-value {
+        transition: none;
+    }
+}

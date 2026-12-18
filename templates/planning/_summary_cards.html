@@ -1,0 +1,43 @@
+<section class="pl-hero" aria-label="Resultado do mês">
+    <div class="pl-hero__label">Resultado do mês (receita líquida &minus; gastos)</div>
+    <div class="pl-hero__value pl-num">R$ {{ net_summary.total_actual|floatformat:2 }}</div>
+    <div class="pl-hero__meta">
+        <span>Planejado R$ {{ net_summary.total_planned|floatformat:2 }}</span>
+        {% if net_summary.percentage is not None %}
+        <span class="pl-hero__chip pl-num">{{ net_summary.difference|floatformat:2 }} ({{ net_summary.percentage|floatformat:1 }}%)</span>
+        {% endif %}
+    </div>
+    <progress class="pl-bar" max="100" value="{{ net_summary.progress }}" aria-label="Resultado realizado sobre o planejado">{{ net_summary.progress }}%</progress>
+</section>
+
+<div class="pl-kpis">
+    <section class="pl-kpi pl-kpi--revenue" aria-label="Receita líquida">
+        <div class="pl-kpi__head">
+            <span class="pl-kpi__title">Receita líquida</span>
+            <button type="button" class="pl-kpi__goal-btn" data-bs-toggle="offcanvas" data-bs-target="#config-{{ revenue_indicator }}" aria-controls="config-{{ revenue_indicator }}">Metas</button>
+        </div>
+        <div class="pl-kpi__value pl-num">R$ {{ revenue_summary.total_actual|floatformat:2 }}</div>
+        <div class="pl-kpi__planned">Planejado R$ {{ revenue_summary.total_planned|floatformat:2 }}</div>
+        <progress class="pl-bar" max="100" value="{{ revenue_summary.progress }}" aria-label="Receita realizada sobre a meta">{{ revenue_summary.progress }}%</progress>
+        {% if revenue_summary.percentage is not None %}
+        <p class="pl-kpi__diff pl-num {% if revenue_summary.difference > 0 %}pl-good{% elif revenue_summary.difference < 0 %}pl-bad{% endif %}">
+            {{ revenue_summary.difference|floatformat:2 }} ({{ revenue_summary.percentage|floatformat:1 }}%)
+        </p>
+        {% endif %}
+    </section>
+
+    <section class="pl-kpi pl-kpi--expenses" aria-label="Gastos">
+        <div class="pl-kpi__head">
+            <span class="pl-kpi__title">Gastos</span>
+            <button type="button" class="pl-kpi__goal-btn" data-bs-toggle="offcanvas" data-bs-target="#config-{{ expenses_indicator }}" aria-controls="config-{{ expenses_indicator }}">Metas</button>
+        </div>
+        <div class="pl-kpi__value pl-num">R$ {{ expenses_summary.total_actual|floatformat:2 }}</div>
+        <div class="pl-kpi__planned">Planejado R$ {{ expenses_summary.total_planned|floatformat:2 }}</div>
+        <progress class="pl-bar pl-bar--expenses" max="100" value="{{ expenses_summary.progress }}" aria-label="Gastos realizados sobre a meta">{{ expenses_summary.progress }}%</progress>
+        {% if expenses_summary.percentage is not None %}
+        <p class="pl-kpi__diff pl-num {% if expenses_summary.difference > 0 %}pl-bad{% elif expenses_summary.difference < 0 %}pl-good{% endif %}">
+            {{ expenses_summary.difference|floatformat:2 }} ({{ expenses_summary.percentage|floatformat:1 }}%)
+        </p>
+        {% endif %}
+    </section>
+</div>

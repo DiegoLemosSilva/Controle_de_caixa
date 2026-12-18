@@ -73,3 +73,21 @@ class DailyValueForm(forms.Form):
         min_value=Decimal('0'), max_digits=12, decimal_places=2,
         widget=forms.NumberInput(attrs={'class': 'form-control', 'step': '0.01'}),
     )
+
+
+class DayPlanForm(forms.Form):
+    """Edição conjunta da previsão de um dia: receita líquida e gastos."""
+
+    date = forms.DateField(
+        widget=forms.DateInput(
+            attrs={'class': 'form-control', 'type': 'date'}, format='%Y-%m-%d'
+        ),
+    )
+    revenue_amount = forms.DecimalField(
+        min_value=Decimal('0'), max_digits=12, decimal_places=2,
+        widget=forms.NumberInput(attrs={'class': 'form-control', 'step': '0.01'}),
+    )
+    expenses_amount = forms.DecimalField(
+        min_value=Decimal('0'), max_digits=12, decimal_places=2,
+        widget=forms.NumberInput(attrs={'class': 'form-control', 'step': '0.01'}),
+    )

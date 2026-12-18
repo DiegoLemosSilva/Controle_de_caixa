@@ -69,6 +69,21 @@ def set_daily_value(business, indicator, target_date, amount):
 
 
 @transaction.atomic
+def set_day_plan(business, target_date, revenue_amount, expenses_amount):
+    """
+    Grava, na mesma transação, a previsão de receita líquida e de gastos
+    de uma data. Se qualquer valor for inválido nada é salvo.
+    """
+    revenue_plan = set_daily_value(
+        business, FinancialPlan.INDICATOR_REVENUE, target_date, revenue_amount
+    )
+    expenses_plan = set_daily_value(
+        business, FinancialPlan.INDICATOR_PAID_EXPENSES, target_date, expenses_amount
+    )
+    return revenue_plan, expenses_plan
+
+
+@transaction.atomic
 def copy_previous_month(business, indicator, year, month):
     """
     Copia o planejamento do mês anterior para o mês informado.

@@ -12,9 +12,15 @@ from apps.businesses.mixins import BusinessRequiredMixin
 from apps.revenues.services import totals_by_day
 
 from .annual import build_annual_charts, build_annual_summary
-from .forms import DailyValueForm, WeekdayValuesForm
+from .forms import DailyValueForm, DayPlanForm, WeekdayValuesForm
 from .models import FinancialPlan
-from .services import apply_weekday_values, build_comparison, copy_previous_month, set_daily_value
+from .services import (
+    apply_weekday_values,
+    build_comparison,
+    copy_previous_month,
+    set_daily_value,
+    set_day_plan,
+)
 
 MONTH_NAMES_PT = [
     '', 'Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho',
@@ -129,10 +135,7 @@ class PlanDashboardView(BusinessRequiredMixin, TemplateView):
         next_year, next_month = divmod(next_index, 12)
         next_month += 1
 
-        merged_rows = [
-            {'date': revenue_entry['date'], 'revenue': revenue_entry, 'expenses': expenses_entry}
-            for revenue_entry, expenses_entry in zip(revenue_comparison, expenses_comparison)
-        ]
+        merged_rows = _merge_rows(revenue_comparison, expenses_comparison)
 
         annual_summary = (
             build_annual_summary(self.business, year, month)
@@ -161,6 +164,37 @@ class PlanDashboardView(BusinessRequiredMixin, TemplateView):
             'expenses_indicator': FinancialPlan.INDICATOR_PAID_EXPENSES,
         })
         return context
+
+
+def _progress(entry):
+    """Percentual (0 a 100) do realizado sobre o planejado, para barras de progresso."""
+    if entry['is_pending'] or entry['planned'] <= 0:
+        return 0
+    value = int(entry['actual'] / entry['planned'] * 100)
+    return max(0, min(value, 100))
+
+
+def _merge_rows(revenue_comparison, expenses_comparison):
+    """Une receita e gastos por dia, com os campos derivados usados nos cartões."""
+    today = timezone.localdate()
+    rows = []
+    for revenue_entry, expenses_entry in zip(revenue_comparison, expenses_comparison):
+        day = revenue_entry['date']
+        rows.append({
+            'date': day,
+            'revenue': revenue_entry,
+            'expenses': expenses_entry,
+            'is_today': day == today,
+            'is_future': day > today,
+            'revenue_progress': _progress(revenue_entry),
+            'expenses_progress': _progress(expenses_entry),
+            'result_planned': revenue_entry['planned'] - expenses_entry['planned'],
+            'result_actual': (
+                None if revenue_entry['is_pending']
+                else revenue_entry['actual'] - expenses_entry['actual']
+            ),
+        })
+    return rows
 
 
 def _weekly_summary(rows, revenue_actuals):
@@ -220,7 +254,15 @@ def _summarize(comparison):
         'total_actual': total_actual,
         'difference': difference,
         'percentage': percentage,
+        'progress': _bar(total_actual, total_planned),
     }
+
+
+def _bar(actual, planned):
+    """Progresso 0-100 para barras; zero quando não há meta positiva."""
+    if planned <= 0:
+        return 0
+    return max(0, min(int(actual / planned * 100), 100))
 
 
 def _net_summary(revenue_summary, expenses_summary):
@@ -246,6 +288,7 @@ def _net_summary(revenue_summary, expenses_summary):
         'total_actual': total_actual,
         'difference': difference,
         'percentage': percentage,
+        'progress': _bar(total_actual, total_planned),
     }
 
 
@@ -284,6 +327,31 @@ class CopyPreviousMonthView(BusinessRequiredMixin, View):
 
         copy_previous_month(self.business, indicator, year, month)
         messages.success(request, 'Planejamento do mês anterior copiado com sucesso.')
+
+        return _planning_redirect(request, year, month)
+
+
+class SetDayPlanView(BusinessRequiredMixin, View):
+    """Edita, de uma vez, a previsão de receita líquida e de gastos de um dia."""
+
+    def post(self, request):
+        year = int(request.POST.get('year'))
+        month = int(request.POST.get('month'))
+
+        form = DayPlanForm(request.POST)
+        if form.is_valid():
+            try:
+                set_day_plan(
+                    self.business,
+                    form.cleaned_data['date'],
+                    form.cleaned_data['revenue_amount'],
+                    form.cleaned_data['expenses_amount'],
+                )
+                messages.success(request, 'Previsão do dia atualizada com sucesso.')
+            except ValidationError as exc:
+                messages.error(request, str(exc))
+        else:
+            messages.error(request, 'Dados inválidos para atualizar o dia.')
 
         return _planning_redirect(request, year, month)
 
