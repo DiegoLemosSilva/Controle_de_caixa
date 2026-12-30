@@ -162,6 +162,17 @@ class ReportViewTests(ReportBase):
         self.assertContains(response, 'Custo médio por litro')
         self.assertContains(response, 'Litros vendidos')
 
+    def test_coverage_formula_is_explained(self):
+        self.buy()
+        bottle(self.business, self.user, self.product, 20)
+        self.sell(3)
+        response = self.client.get(reverse('reports:report'))
+        self.assertContains(response, 'Como a cobertura é calculada')
+        self.assertContains(response, 'total em estoque ÷ média de litros vendidos por dia')
+        stock = response.context['report']['stock']
+        self.assertIsNotNone(stock['coverage_days'])
+        self.assertContains(response, f"= cerca de {stock['coverage_days']} dia(s)")
+
     def test_operator_is_denied(self):
         self.user.groups.add(Group.objects.get_or_create(name=OPERATOR_GROUP_NAME)[0])
         self.assertEqual(self.client.get(reverse('reports:report')).status_code, 403)

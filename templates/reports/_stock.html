@@ -9,5 +9,15 @@
             <div><dt>Rendimento (vendido ÷ comprado)</dt><dd>{% if report.stock.yield_percent is not None %}{{ report.stock.yield_percent|floatformat:1 }}%{% else %}—{% endif %}</dd></div>
             <div><dt>Cobertura do estoque</dt><dd>{% if report.stock.coverage_days is not None %}cerca de {{ report.stock.coverage_days }} dia(s) no ritmo de vendas do período{% else %}—{% endif %}</dd></div>
         </dl>
+        <div class="rp-note rp-note--muted">
+            <strong>Como a cobertura é calculada:</strong>
+            total em estoque ÷ média de litros vendidos por dia no período.
+            {% if report.stock.coverage_days is not None %}
+            Neste período: {{ report.stock.total|floatformat:"-3" }} L ÷ {{ report.sales.liters_per_day|floatformat:"-3" }} L/dia = cerca de {{ report.stock.coverage_days }} dia(s).
+            {% else %}
+            Sem vendas no período, não há média diária e a cobertura não é calculada.
+            {% endif %}
+            O total em estoque soma o tanque e as garrafas de hoje, enquanto a média vem das comandas fechadas entre {{ report.start|date:"d/m/Y" }} e {{ report.end|date:"d/m/Y" }}. O resultado é uma estimativa e muda se o ritmo de vendas mudar.
+        </div>
     </div>
 </section>
