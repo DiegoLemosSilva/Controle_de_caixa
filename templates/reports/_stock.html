@@ -1,0 +1,13 @@
+<section class="rp-section" aria-labelledby="rp-stock-title">
+    <h2 class="rp-section__title" id="rp-stock-title">Estoque</h2>
+    <div class="bk-card">
+        <dl class="rp-list">
+            <div><dt>Litros no tanque hoje</dt><dd>{{ report.stock.tank|floatformat:"-3" }} L</dd></div>
+            <div><dt>Litros engarrafados hoje</dt><dd>{{ report.stock.bottled|floatformat:"-3" }} L ({{ report.stock.bottles|floatformat:"-3" }} garrafa(s))</dd></div>
+            <div class="rp-list__total"><dt>Total em estoque</dt><dd>{{ report.stock.total|floatformat:"-3" }} L</dd></div>
+            <div><dt>Perdas no tanque no período</dt><dd>{{ report.stock.lost|floatformat:"-3" }} L{% if report.stock.loss_percent is not None %} ({{ report.stock.loss_percent|floatformat:1 }}% do comprado){% endif %}</dd></div>
+            <div><dt>Rendimento (vendido ÷ comprado)</dt><dd>{% if report.stock.yield_percent is not None %}{{ report.stock.yield_percent|floatformat:1 }}%{% else %}—{% endif %}</dd></div>
+            <div><dt>Cobertura do estoque</dt><dd>{% if report.stock.coverage_days is not None %}cerca de {{ report.stock.coverage_days }} dia(s) no ritmo de vendas do período{% else %}—{% endif %}</dd></div>
+        </dl>
+    </div>
+</section>

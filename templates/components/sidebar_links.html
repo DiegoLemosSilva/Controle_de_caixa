@@ -16,6 +16,7 @@
     <p class="sb-title">Estoque</p>
     <a class="sb-link{% if page == 'bulk_list' %} is-active{% endif %}" href="{% url 'inventory:bulk_list' %}" title="Estoque bruto"{% if page == 'bulk_list' %} aria-current="page"{% endif %}><svg class="nv-icon" aria-hidden="true"><use href="#nv-stock"/></svg><span>Estoque</span></a>
     <a class="sb-link{% if ns == 'inventory' and page != 'bulk_list' %} is-active{% endif %}" href="{% url 'inventory:product_list' %}" title="Produtos"{% if ns == 'inventory' and page != 'bulk_list' %} aria-current="page"{% endif %}><svg class="nv-icon" aria-hidden="true"><use href="#nv-box"/></svg><span>Produtos</span></a>
+    <a class="sb-link{% if ns == 'reports' %} is-active{% endif %}" href="{% url 'reports:report' %}" title="Relatório"{% if ns == 'reports' %} aria-current="page"{% endif %}><svg class="nv-icon" aria-hidden="true"><use href="#nv-chart"/></svg><span>Relatório</span></a>
 </div>
 <div class="sb-group">
     <p class="sb-title">Finanças</p>

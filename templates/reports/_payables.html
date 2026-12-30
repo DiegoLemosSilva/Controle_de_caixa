@@ -1,0 +1,36 @@
+<section class="rp-section" aria-labelledby="rp-pay-title">
+    <h2 class="rp-section__title" id="rp-pay-title">Contas a pagar</h2>
+    <div class="rp-grid">
+        <div class="bk-card">
+            <h3 class="bk-card__title">Situação das contas</h3>
+            <dl class="rp-list">
+                <div><dt>Pagas</dt><dd>R$ {{ report.payables.paid }}</dd></div>
+                <div><dt>Pendentes (a vencer)</dt><dd>R$ {{ report.payables.pending }}</dd></div>
+                <div><dt>Vencidas</dt><dd class="{% if report.payables.overdue_count %}rp-bad{% endif %}">R$ {{ report.payables.overdue }}{% if report.payables.overdue_count %} ({{ report.payables.overdue_count }}){% endif %}</dd></div>
+                <div class="rp-list__total"><dt>Total do período</dt><dd>R$ {{ report.payables.total }}</dd></div>
+            </dl>
+            <div class="rp-bars__track rp-gap" aria-hidden="true"><span data-width="{{ report.payables.paid_percent }}"></span></div>
+            <p class="bk-hint">{{ report.payables.paid_percent }}% das contas do período já foram pagas.</p>
+        </div>
+
+        <div class="bk-card">
+            <h3 class="bk-card__title">Maiores fornecedores e contas</h3>
+            {% if report.payables.top_suppliers %}
+            <ul class="rp-bars">
+                {% for supplier in report.payables.top_suppliers %}
+                <li>
+                    <div class="rp-bars__top">
+                        <span class="rp-bars__name">{{ supplier.name }}</span>
+                        <strong>R$ {{ supplier.total }}</strong>
+                    </div>
+                    <div class="rp-bars__track" aria-hidden="true"><span data-width="{{ supplier.share }}"></span></div>
+                    <p class="rp-bars__meta">{{ supplier.count }} conta(s) · {{ supplier.share }}% do total</p>
+                </li>
+                {% endfor %}
+            </ul>
+            {% else %}
+            <p class="bk-empty-line">Nenhuma conta no período.</p>
+            {% endif %}
+        </div>
+    </div>
+</section>

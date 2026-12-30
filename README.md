@@ -290,6 +290,33 @@ Os testes cobrem, entre outros pontos exigidos pelo `AGENTS.md`:
   desfazer (inclusive o bloqueio quando já houve venda), permissões do
   Operador, proteção CSRF e isolamento entre empresas.
 
+## Relatório (menu Estoque > Relatório, somente dono)
+
+Página `/relatorio/` com filtro de período (padrão: mês atual), botão para
+imprimir ou salvar em PDF e comparação com o período anterior de mesma duração.
+O **fiado não entra** no relatório.
+
+- **Compras e investimento:** valor pago + frete das entradas no estoque bruto,
+  litros comprados e **custo médio por litro** (média ponderada de todas as
+  compras com valor informado até o fim do período).
+- **Vendas (comandas fechadas):** litros vendidos, média de litros por dia, por
+  comanda e por mês, faturamento, ticket médio, preço médio por litro, ranking
+  de produtos, vendas por dia da semana e melhores clientes.
+- **Lucro:** custo da mercadoria vendida = litros vendidos × custo médio por
+  litro. Lucro bruto, margem, lucro por litro, resultado do período (receita
+  líquida − custo da mercadoria − contas pagas) e ponto de equilíbrio em litros
+  por mês.
+- **Recebimentos:** bruto, taxas, líquido, taxa média real, valores por forma
+  de recebimento e o que ainda está a receber (não é dinheiro que entrou).
+- **Contas:** pagas, pendentes, vencidas e maiores fornecedores.
+- **Estoque:** litros no tanque e engarrafados hoje, perdas, rendimento
+  (vendido ÷ comprado) e cobertura em dias.
+- **Cuidados:** comandas abertas e canceladas não contam; compras sem valor
+  informado ficam fora do custo médio e geram aviso; sem custo médio, lucro e
+  resultado não são calculados. O **volume** da garrafa é gravado em cada item
+  vendido, então mudar o volume de um produto não altera litros vendidos antigos
+  (itens antigos receberam o volume do produto na migração `sales.0004`).
+
 ## Contas a pagar recorrentes (Fixa, Semanal e Parcelada)
 
 Na tela de Contas a pagar, ao criar uma nova conta é possível escolher
@@ -483,6 +510,7 @@ apps/
     sales/          Comandas (itens, pagamentos e fechamento gerando Receitas)
     planning/       Planejamento financeiro mensal
     projection/     Projeção mensal de receitas e gastos
+    reports/        Relatório financeiro e operacional (somente leitura)
 templates/          Templates HTML (Bootstrap 5)
 static/             CSS, JS e arquivos do PWA
 ```

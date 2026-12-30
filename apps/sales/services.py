@@ -107,6 +107,7 @@ def add_item(business, user, tab, product, quantity):
         unit=product.unit,
         unit_price=product.sale_price,
         unit_cost=product.cost_price,
+        unit_volume=product.bulk_volume,
         quantity=quantity,
         added_by=user,
         movement=movement,

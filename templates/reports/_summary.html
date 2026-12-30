@@ -1,0 +1,58 @@
+{% load l10n %}
+<section class="rp-section" aria-labelledby="rp-sum-title">
+    <h2 class="rp-section__title" id="rp-sum-title">Resumo do período</h2>
+    <div class="rp-kpis">
+        <article class="rp-kpi">
+            <p class="bk-eyebrow">Investimento total</p>
+            <p class="rp-kpi__value">R$ {{ report.purchases.invested }}</p>
+            <p class="rp-kpi__sub">{{ report.purchases.liters|floatformat:"-3" }} L comprados</p>
+        </article>
+        <article class="rp-kpi">
+            <p class="bk-eyebrow">Custo médio por litro</p>
+            <p class="rp-kpi__value">{% if report.purchases.average_cost is not None %}R$ {{ report.purchases.average_cost|floatformat:2 }}{% else %}—{% endif %}</p>
+            <p class="rp-kpi__sub">compra + frete</p>
+        </article>
+        <article class="rp-kpi">
+            <p class="bk-eyebrow">Litros vendidos</p>
+            <p class="rp-kpi__value">{{ report.sales.liters|floatformat:"-3" }} L</p>
+            <p class="rp-kpi__sub">{{ report.sales.tab_count }} comanda(s) fechada(s)</p>
+            {% if report.comparison.has_base and report.comparison.liters.variation is not None %}
+            <p class="rp-var {% if report.comparison.liters.variation >= 0 %}rp-var--up{% else %}rp-var--down{% endif %}">{% if report.comparison.liters.variation >= 0 %}▲{% else %}▼{% endif %} {{ report.comparison.liters.variation|floatformat:1 }}% vs. período anterior</p>
+            {% endif %}
+        </article>
+        <article class="rp-kpi">
+            <p class="bk-eyebrow">Média de litros vendidos</p>
+            <p class="rp-kpi__value">{{ report.sales.liters_per_day|floatformat:"-3" }} L/dia</p>
+            <p class="rp-kpi__sub">{{ report.sales.liters_per_tab|floatformat:"-3" }} L por comanda · {{ report.sales.liters_per_month|floatformat:"-3" }} L/mês</p>
+        </article>
+        <article class="rp-kpi">
+            <p class="bk-eyebrow">Faturamento (vendas)</p>
+            <p class="rp-kpi__value">R$ {{ report.sales.revenue }}</p>
+            <p class="rp-kpi__sub">ticket médio R$ {{ report.sales.ticket }}</p>
+            {% if report.comparison.has_base and report.comparison.revenue.variation is not None %}
+            <p class="rp-var {% if report.comparison.revenue.variation >= 0 %}rp-var--up{% else %}rp-var--down{% endif %}">{% if report.comparison.revenue.variation >= 0 %}▲{% else %}▼{% endif %} {{ report.comparison.revenue.variation|floatformat:1 }}% vs. período anterior</p>
+            {% endif %}
+        </article>
+        <article class="rp-kpi">
+            <p class="bk-eyebrow">Lucro bruto</p>
+            <p class="rp-kpi__value">{% if report.sales.profit is not None %}R$ {{ report.sales.profit }}{% else %}—{% endif %}</p>
+            <p class="rp-kpi__sub">{% if report.sales.margin is not None %}margem de {{ report.sales.margin|floatformat:1 }}%{% else %}sem custo informado{% endif %}</p>
+        </article>
+        <article class="rp-kpi">
+            <p class="bk-eyebrow">Lucro por litro</p>
+            <p class="rp-kpi__value">{% if report.sales.profit_per_liter is not None %}R$ {{ report.sales.profit_per_liter }}{% else %}—{% endif %}</p>
+            <p class="rp-kpi__sub">{% if report.sales.price_per_liter is not None %}preço médio R$ {{ report.sales.price_per_liter }}/L{% endif %}</p>
+        </article>
+        <article class="rp-kpi rp-kpi--result {% if report.result is not None %}{% if report.result >= 0 %}is-positive{% else %}is-negative{% endif %}{% endif %}">
+            <p class="bk-eyebrow">Resultado do período</p>
+            <p class="rp-kpi__value">{% if report.result is not None %}R$ {{ report.result }}{% else %}—{% endif %}</p>
+            <p class="rp-kpi__sub">receita líquida − custo da mercadoria − contas pagas</p>
+        </article>
+    </div>
+    {% if report.break_even is not None %}
+    <p class="rp-note">Ponto de equilíbrio: é preciso vender cerca de <strong>{{ report.break_even|floatformat:1 }} L por mês</strong> para cobrir as contas pagas.</p>
+    {% endif %}
+    {% if report.comparison.has_base %}
+    <p class="rp-note rp-note--muted">Comparação com {{ report.comparison.start|date:"d/m/Y" }} a {{ report.comparison.end|date:"d/m/Y" }}.</p>
+    {% endif %}
+</section>

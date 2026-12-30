@@ -76,6 +76,7 @@ INSTALLED_APPS = [
     'apps.sales',
     'apps.planning',
     'apps.projection',
+    'apps.reports',
 ]
 
 MIDDLEWARE = [

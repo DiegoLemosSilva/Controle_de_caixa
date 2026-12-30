@@ -350,6 +350,23 @@ O realizado de receita é o valor **líquido** das Receitas recebidas e não can
 
 Criar restrições para evitar duplicidade de planejamento por empresa, data e indicador.
 
+## 12.1 Relatório
+
+**Decisão do usuário:** o módulo `apps/reports` (rota `/relatorio/`, menu
+Estoque > Relatório, somente dono) é um relatório de leitura do período, sem
+modelos próprios. **O fiado não entra no relatório.**
+
+- Compras e investimento vêm das entradas do tanque (compra + frete). O custo
+  médio por litro é a média ponderada das entradas com valor informado até o
+  fim do período; entradas sem valor ficam fora e geram aviso.
+- Vendas vêm das comandas **fechadas** (abertas e canceladas não contam). Os
+  litros usam o volume gravado em cada item (`TabItem.unit_volume`), nunca o
+  volume atual do produto.
+- Custo da mercadoria vendida = litros vendidos × custo médio por litro. Sem
+  custo médio, lucro e resultado não são calculados (nunca exibir zero).
+- Recebimentos e contas reutilizam os serviços de Receitas e Contas a pagar;
+  não duplicar cálculos nem somar a mesma movimentação por tabelas diferentes.
+
 ## 13. Fechamento diário (removido)
 
 O fechamento diário, a abertura de caixa e a conferência de caixa físico foram

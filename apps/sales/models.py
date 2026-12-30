@@ -132,6 +132,10 @@ class TabItem(TimestampedModel):
         'Custo unitário', max_digits=MONEY_MAX_DIGITS, decimal_places=MONEY_DECIMAL_PLACES,
         null=True, blank=True,
     )
+    unit_volume = models.DecimalField(
+        'Litros por unidade', max_digits=QUANTITY_MAX_DIGITS,
+        decimal_places=QUANTITY_DECIMAL_PLACES, null=True, blank=True,
+    )
     quantity = models.DecimalField(
         'Quantidade', max_digits=QUANTITY_MAX_DIGITS, decimal_places=QUANTITY_DECIMAL_PLACES,
     )

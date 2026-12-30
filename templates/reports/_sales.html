@@ -1,0 +1,71 @@
+<section class="rp-section" aria-labelledby="rp-sales-title">
+    <h2 class="rp-section__title" id="rp-sales-title">Vendas</h2>
+
+    <div class="rp-grid">
+        <div class="bk-card">
+            <h3 class="bk-card__title">Produtos mais vendidos</h3>
+            {% if report.sales.products %}
+            <ul class="rp-bars">
+                {% for product in report.sales.products %}
+                <li>
+                    <div class="rp-bars__top">
+                        <span class="rp-bars__name">{{ product.name }}</span>
+                        <strong>R$ {{ product.revenue }}</strong>
+                    </div>
+                    <div class="rp-bars__track" aria-hidden="true"><span data-width="{{ product.share }}"></span></div>
+                    <p class="rp-bars__meta">
+                        {{ product.units|floatformat:"-3" }} un · {{ product.liters|floatformat:"-3" }} L · {{ product.share }}% do faturamento{% if product.profit is not None %} · lucro R$ {{ product.profit }}{% endif %}
+                    </p>
+                </li>
+                {% endfor %}
+            </ul>
+            {% else %}
+            <p class="bk-empty-line">Nenhuma venda no período.</p>
+            {% endif %}
+        </div>
+
+        <div class="bk-card">
+            <h3 class="bk-card__title">Vendas por dia da semana</h3>
+            <ul class="rp-bars">
+                {% for day in report.sales.weekdays %}
+                <li>
+                    <div class="rp-bars__top">
+                        <span class="rp-bars__name">{{ day.label }}</span>
+                        <strong>R$ {{ day.revenue }}</strong>
+                    </div>
+                    <div class="rp-bars__track" aria-hidden="true"><span data-width="{{ day.share }}"></span></div>
+                    <p class="rp-bars__meta">{{ day.liters|floatformat:"-3" }} L · {{ day.tabs }} comanda(s)</p>
+                </li>
+                {% endfor %}
+            </ul>
+            {% if report.sales.best_weekday %}
+            <p class="bk-hint">Melhor dia: {{ report.sales.best_weekday.label }}.</p>
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="bk-card rp-gap">
+        <h3 class="bk-card__title">Melhores clientes</h3>
+        {% if report.sales.customers %}
+        <div class="rp-table-wrap">
+            <table class="rp-table">
+                <thead>
+                    <tr><th>Cliente</th><th class="rp-num">Comandas</th><th class="rp-num">Litros</th><th class="rp-num">Total</th></tr>
+                </thead>
+                <tbody>
+                    {% for customer in report.sales.customers %}
+                    <tr>
+                        <td>{{ customer.name }}</td>
+                        <td class="rp-num">{{ customer.tabs }}</td>
+                        <td class="rp-num">{{ customer.liters|floatformat:"-3" }} L</td>
+                        <td class="rp-num">R$ {{ customer.revenue }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <p class="bk-empty-line">Nenhuma venda no período.</p>
+        {% endif %}
+    </div>
+</section>

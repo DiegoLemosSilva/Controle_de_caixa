@@ -1,0 +1,14 @@
+<section class="rp-section" aria-labelledby="rp-buy-title">
+    <h2 class="rp-section__title" id="rp-buy-title">Compras e investimento</h2>
+    <div class="bk-card">
+        <dl class="rp-list">
+            <div><dt>Compras de mercadoria</dt><dd>{{ report.purchases.count }}</dd></div>
+            <div><dt>Litros comprados</dt><dd>{{ report.purchases.liters|floatformat:"-3" }} L</dd></div>
+            <div><dt>Valor pago nas compras</dt><dd>R$ {{ report.purchases.purchase }}</dd></div>
+            <div><dt>Frete</dt><dd>R$ {{ report.purchases.freight }}</dd></div>
+            <div class="rp-list__total"><dt>Investimento total</dt><dd>R$ {{ report.purchases.invested }}</dd></div>
+            <div><dt>Custo médio por litro</dt><dd>{% if report.purchases.average_cost is not None %}R$ {{ report.purchases.average_cost|floatformat:2 }}{% else %}—{% endif %}</dd></div>
+        </dl>
+        <p class="bk-hint">O custo médio considera todas as compras com valor informado até o fim do período.</p>
+    </div>
+</section>

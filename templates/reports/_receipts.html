@@ -1,0 +1,32 @@
+<section class="rp-section" aria-labelledby="rp-rec-title">
+    <h2 class="rp-section__title" id="rp-rec-title">Recebimentos</h2>
+    <div class="rp-grid">
+        <div class="bk-card">
+            <h3 class="bk-card__title">Entradas no período</h3>
+            <dl class="rp-list">
+                <div><dt>Recebido (bruto)</dt><dd>R$ {{ report.receipts.gross }}</dd></div>
+                <div><dt>Taxas das maquininhas</dt><dd>− R$ {{ report.receipts.fee }}</dd></div>
+                <div class="rp-list__total"><dt>Recebido (líquido)</dt><dd>R$ {{ report.receipts.net }}</dd></div>
+                <div><dt>Taxa média real</dt><dd>{% if report.receipts.average_fee_rate is not None %}{{ report.receipts.average_fee_rate|floatformat:2 }}%{% else %}—{% endif %}</dd></div>
+                <div><dt>A receber (líquido previsto)</dt><dd>R$ {{ report.receipts.pending.net }}</dd></div>
+            </dl>
+            <p class="bk-hint">Só entram receitas já recebidas e não canceladas. Valores a receber não são dinheiro que entrou.</p>
+        </div>
+
+        <div class="bk-card">
+            <h3 class="bk-card__title">Por forma de recebimento</h3>
+            <ul class="rp-bars">
+                {% for method in report.receipts.methods %}
+                <li>
+                    <div class="rp-bars__top">
+                        <span class="rp-bars__name">{{ method.label }}</span>
+                        <strong>R$ {{ method.gross }}</strong>
+                    </div>
+                    <div class="rp-bars__track" aria-hidden="true"><span data-width="{{ method.share }}"></span></div>
+                    <p class="rp-bars__meta">{{ method.percent|floatformat:1 }}% do total · taxa R$ {{ method.fee }} · líquido R$ {{ method.net }}</p>
+                </li>
+                {% endfor %}
+            </ul>
+        </div>
+    </div>
+</section>

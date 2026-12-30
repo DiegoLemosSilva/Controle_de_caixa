@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Relatório - APP Gestão Financeira e Estoque{% endblock %}
+{% block extra_head %}
+<link rel="stylesheet" href="{% static 'css/inventory/bulk.css' %}">
+<link rel="stylesheet" href="{% static 'css/reports/report.css' %}">
+{% endblock %}
+
+{% block content %}
+<div class="bk rp">
+    <header class="bk-head rp-head">
+        <div>
+            <h1 class="bk-title">Relatório</h1>
+            <p class="bk-subtitle">
+                {% if report %}Período de {{ report.start|date:"d/m/Y" }} a {{ report.end|date:"d/m/Y" }}.{% else %}Vendas, recebimentos, contas e estoque do período.{% endif %}
+            </p>
+        </div>
+        <button type="button" class="bk-btn bk-btn--ghost rp-print" data-print>Imprimir / salvar em PDF</button>
+    </header>
+
+    <form method="get" class="bk-card rp-filter" novalidate>
+        {% if form.non_field_errors %}<div class="bk-alert" role="alert">{{ form.non_field_errors|join:" " }}</div>{% endif %}
+        <div class="rp-filter__fields">
+            <div class="bk-field">
+                <label class="bk-label" for="{{ form.start.id_for_label }}">{{ form.start.label }}</label>
+                <div class="bk-input">{{ form.start }}</div>
+                {% for error in form.start.errors %}<p class="bk-error">{{ error }}</p>{% endfor %}
+            </div>
+            <div class="bk-field">
+                <label class="bk-label" for="{{ form.end.id_for_label }}">{{ form.end.label }}</label>
+                <div class="bk-input">{{ form.end }}</div>
+                {% for error in form.end.errors %}<p class="bk-error">{{ error }}</p>{% endfor %}
+            </div>
+            <button type="submit" class="bk-btn bk-btn--primary rp-filter__go">Ver relatório</button>
+        </div>
+        <div class="rp-quick">
+            <a class="bk-link" href="?start={{ month_start|date:'Y-m-d' }}&end={{ month_end|date:'Y-m-d' }}">Este mês</a>
+            <a class="bk-link" href="?start={{ year_start|date:'Y-m-d' }}&end={{ today|date:'Y-m-d' }}">Este ano até hoje</a>
+        </div>
+    </form>
+
+    {% if report %}
+        {% if report.warnings %}
+        <div class="rp-warnings" role="status">
+            <strong>Atenção aos números:</strong>
+            <ul>{% for warning in report.warnings %}<li>{{ warning }}</li>{% endfor %}</ul>
+        </div>
+        {% endif %}
+
+        {% if report.has_data %}
+            {% include "reports/_summary.html" %}
+            {% include "reports/_purchases.html" %}
+            {% include "reports/_sales.html" %}
+            {% include "reports/_receipts.html" %}
+            {% include "reports/_payables.html" %}
+            {% include "reports/_stock.html" %}
+        {% else %}
+        <section class="bk-card bk-empty">
+            <p class="bk-empty__title">Nenhum movimento neste período.</p>
+            <p class="bk-muted">Escolha outras datas para ver o relatório.</p>
+        </section>
+        {% endif %}
+    {% endif %}
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script src="{% static 'js/reports/report.js' %}" defer></script>
+{% endblock %}
