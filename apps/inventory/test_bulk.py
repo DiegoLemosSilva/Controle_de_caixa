@@ -502,14 +502,12 @@ class BulkViewTests(BulkBaseTestCase):
         # O tanque não muda com a venda.
         self.assertEqual(bulk_balance(self.tank), Decimal('4978'))
 
-    def test_bottled_liters_ignore_other_business_and_negative_stock(self):
+    def test_bottled_liters_ignore_other_business(self):
         foreign = Product.objects.create(
             business=self.other, name='Garrafa Z', sale_price=Decimal('10.00'),
             bulk_stock=self.other_tank, bulk_volume=Decimal('1.000'),
         )
         register_entry(self.other, self.other_user, foreign, Decimal('50'))
-        from apps.inventory.services import register_sale_output
-        register_sale_output(self.business, self.user, self.bottle2, Decimal('5'))  # saldo -5
         response = self.client.get(reverse('inventory:bulk_list'))
         self.assertEqual(response.context['bottled_liters'], Decimal('0'))
         self.assertEqual(response.context['bottled_items'], [])
@@ -559,6 +557,108 @@ class BulkViewTests(BulkBaseTestCase):
         })
         self.assertEqual(response.status_code, 403)
         self.assertFalse(Bottling.objects.exists())
+
+
+class DeactivateProductTests(BulkBaseTestCase):
+    def test_deactivate_returns_remaining_bottles_to_tank(self):
+        from apps.inventory.services import deactivate_product, register_sale_output
+
+        bottle(self.business, self.user, self.bottle2, 10)
+        register_sale_output(self.business, self.user, self.bottle2, Decimal('3'))
+        self.assertEqual(bulk_balance(self.tank), Decimal('4980'))
+        units, liters = deactivate_product(self.business, self.user, self.bottle2)
+        self.assertEqual(units, Decimal('7'))
+        self.assertEqual(liters, Decimal('14'))
+        self.bottle2.refresh_from_db()
+        self.assertFalse(self.bottle2.is_active)
+        self.assertEqual(stock_of(self.bottle2), Decimal('0'))
+        self.assertEqual(bulk_balance(self.tank), Decimal('4994'))
+        self.assertTrue(StockMovement.objects.filter(
+            product=self.bottle2, kind=StockMovement.KIND_RETURN_TO_BULK,
+            quantity=Decimal('-7'),
+        ).exists())
+        self.assertTrue(BulkMovement.objects.filter(
+            bulk_stock=self.tank, kind=BulkMovement.KIND_RETURN_FROM_PRODUCT,
+            quantity=Decimal('14'),
+        ).exists())
+        # Histórico preservado: o engarrafamento original continua lá.
+        self.assertEqual(Bottling.objects.count(), 1)
+
+    def test_deactivate_without_stock_only_inactivates(self):
+        from apps.inventory.services import deactivate_product
+
+        before = BulkMovement.objects.count()
+        units, liters = deactivate_product(self.business, self.user, self.bottle500)
+        self.assertEqual((units, liters), (Decimal('0'), Decimal('0')))
+        self.bottle500.refresh_from_db()
+        self.assertFalse(self.bottle500.is_active)
+        self.assertEqual(BulkMovement.objects.count(), before)
+        self.assertFalse(StockMovement.objects.filter(product=self.bottle500).exists())
+
+    def test_cannot_deactivate_twice_or_other_business_product(self):
+        from apps.inventory.services import deactivate_product
+
+        deactivate_product(self.business, self.user, self.bottle500)
+        with self.assertRaises(ValidationError):
+            deactivate_product(self.business, self.user, self.bottle500)
+        with self.assertRaises(ValidationError):
+            deactivate_product(self.other, self.other_user, self.bottle2)
+        self.bottle2.refresh_from_db()
+        self.assertTrue(self.bottle2.is_active)
+
+    def test_reactivating_does_not_bring_bottles_back(self):
+        client = Client()
+        client.login(username='gerente', password='senha12345')
+        bottle(self.business, self.user, self.bottle2, 5)
+        url = reverse('inventory:product_toggle_active', args=[self.bottle2.pk])
+        client.post(url)
+        client.post(url)
+        self.bottle2.refresh_from_db()
+        self.assertTrue(self.bottle2.is_active)
+        self.assertEqual(stock_of(self.bottle2), Decimal('0'))
+        self.assertEqual(bulk_balance(self.tank), Decimal('5000'))
+
+    def test_view_deactivates_and_reports_returned_liters(self):
+        client = Client()
+        client.login(username='gerente', password='senha12345')
+        bottle(self.business, self.user, self.bottle500, 4)
+        response = client.post(
+            reverse('inventory:product_toggle_active', args=[self.bottle500.pk]), follow=True,
+        )
+        self.assertContains(response, 'voltaram para o estoque bruto')
+        self.assertEqual(bulk_balance(self.tank), Decimal('5000'))
+
+    def test_list_warns_before_returning_bottles(self):
+        client = Client()
+        client.login(username='gerente', password='senha12345')
+        bottle(self.business, self.user, self.bottle2, 3)
+        response = client.get(reverse('inventory:product_list'))
+        self.assertContains(response, 'voltarão para o estoque bruto')
+
+    def test_operator_cannot_deactivate(self):
+        self.user.groups.add(Group.objects.get_or_create(name=OPERATOR_GROUP_NAME)[0])
+        client = Client()
+        client.login(username='gerente', password='senha12345')
+        response = client.post(
+            reverse('inventory:product_toggle_active', args=[self.bottle2.pk])
+        )
+        self.assertEqual(response.status_code, 403)
+        self.bottle2.refresh_from_db()
+        self.assertTrue(self.bottle2.is_active)
+
+    def test_inactive_product_cannot_be_bottled_or_sold(self):
+        from apps.customers.models import Customer
+        from apps.sales.services import add_item, open_tab
+
+        bottle(self.business, self.user, self.bottle2, 2)
+        from apps.inventory.services import deactivate_product
+        deactivate_product(self.business, self.user, self.bottle2)
+        with self.assertRaises(ValidationError):
+            bottle(self.business, self.user, self.bottle2, 1)
+        customer = Customer.objects.create(business=self.business, name='Cliente X')
+        tab = open_tab(self.business, self.user, customer)
+        with self.assertRaises(ValidationError):
+            add_item(self.business, self.user, tab, self.bottle2, Decimal('1'))
 
 
 class BulkOperatorTests(BulkBaseTestCase):

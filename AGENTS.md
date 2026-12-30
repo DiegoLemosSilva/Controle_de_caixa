@@ -192,7 +192,8 @@ Regras obrigatórias:
   engarrafamento).
 - A baixa do estoque ocorre quando o item é lançado na comanda aberta.
   Remover item ou cancelar a comanda gera movimento de estorno. Estoque
-  insuficiente apenas gera aviso (estoque negativo é permitido).
+  insuficiente **bloqueia** o lançamento do item (não existe estoque negativo);
+  a mensagem informa o saldo disponível.
 - Preço, nome e custo do produto são copiados para o item no momento do
   lançamento; alterar o produto nunca altera vendas antigas.
 - Fiado continua apenas como controle (seção 9): a comanda não cria fiado
@@ -224,7 +225,7 @@ Regras obrigatórias:
   apaga com `--confirmar`, em uma transação, sem tocar nas Receitas).
 - **Engarrafar** (`Bottling`) é atômico: abate `unidades × volume` litros do
   tanque e soma as unidades ao estoque de venda. Se o tanque não tem litros
-  suficientes, a operação é **bloqueada** (diferente da venda, que só avisa).
+  suficientes, a operação é **bloqueada** (assim como a venda sem estoque).
 - Perda no engarrafamento não é registrada na operação: usa-se a perda do
   tanque, separada.
 - Desfazer o engarrafamento gera movimentos de estorno (litros voltam ao
@@ -434,8 +435,8 @@ Criar testes para, no mínimo:
 - Planejamento por dia da semana e calendário real.
 - Sobrescrita de previsão diária.
 - Estoque por movimentos (entrada, ajuste, perda, saída por venda e estorno).
-- Comanda: itens com preço copiado, estoque baixado ao lançar o item, aviso de
-  estoque insuficiente sem bloqueio, pagamento dividido e soma igual ao total.
+- Comanda: itens com preço copiado, estoque baixado ao lançar o item, bloqueio
+  de item sem estoque suficiente, pagamento dividido e soma igual ao total.
 - Fechamento de comanda gerando Receitas e cancelamento estornando estoque e
   cancelando as Receitas.
 - Proteção de Receitas de comanda contra edição/cancelamento direto.

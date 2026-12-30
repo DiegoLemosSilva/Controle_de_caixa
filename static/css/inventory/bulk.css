@@ -227,8 +227,6 @@
 
 /* Resumo simples e alerta */
 .bk-summary--single { grid-template-columns: 1fr; }
-.bk-summary--alert { border-color: #fecdd3; background: #fff7f8; }
-.bk-summary--alert .bk-total { color: var(--bk-out); }
 
 /* Lista de produtos */
 .bk-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; margin-bottom: 1.5rem; }
@@ -245,8 +243,6 @@
 .bk-pcard__price { font-size: 1.15rem; font-weight: 700; color: var(--bk-ink); white-space: nowrap; }
 .bk-pcard__stock { display: flex; justify-content: space-between; align-items: center; padding: .7rem .9rem; border-radius: 12px; background: var(--bk-bg); }
 .bk-pcard__stock strong { font-size: 1.1rem; color: var(--bk-ink); }
-.bk-pcard__stock--neg { background: var(--bk-out-soft); }
-.bk-pcard__stock--neg strong { color: var(--bk-out); }
 .bk-pcard__actions { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; margin-top: auto; }
 .bk-pcard__actions .bk-btn { min-height: 42px; font-size: .88rem; padding: .4rem .7rem; }
 .bk-pcard__actions .bk-btn--wide { grid-column: 1 / -1; }

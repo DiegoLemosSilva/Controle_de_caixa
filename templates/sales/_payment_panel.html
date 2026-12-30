@@ -1,0 +1,55 @@
+{% load l10n %}
+<section class="bk-card sl-close" data-pay data-total="{{ total|unlocalize }}" aria-labelledby="sl-close-title">
+    <h2 class="bk-card__title" id="sl-close-title">Fechar comanda</h2>
+
+    <div class="sl-pay__hero">
+        <p class="bk-eyebrow">Total a pagar</p>
+        <p class="sl-pay__total">R$ {{ total }}</p>
+        <div class="sl-pay__track" aria-hidden="true"><span class="sl-pay__bar" data-pay-bar></span></div>
+        <dl class="sl-pay__sums">
+            <div><dt>Pago</dt><dd data-pay-paid>R$ 0,00</dd></div>
+            <div><dt>Restante</dt><dd data-pay-left>R$ {{ total }}</dd></div>
+        </dl>
+        <p class="sl-pay__status" data-pay-status role="status" aria-live="polite">A soma dos pagamentos deve ser igual ao total.</p>
+    </div>
+
+    <form method="post" action="{% url 'sales:tab_close' tab.pk %}" novalidate>
+        {% csrf_token %}
+        {% for form in payment_forms %}
+        <div class="sl-pay-row" data-pay-row>
+            <div class="sl-pay-row__head">
+                <span class="sl-pay-row__title">Pagamento {{ forloop.counter }}</span>
+                <button type="button" class="bk-link-danger sl-js-only" data-pay-remove>Remover</button>
+            </div>
+
+            <div class="sl-methods sl-js-only" role="group" aria-label="Forma de pagamento">
+                <button type="button" class="sl-method" data-method="dinheiro" aria-pressed="false">Dinheiro</button>
+                <button type="button" class="sl-method" data-method="pix" aria-pressed="false">Pix</button>
+                <button type="button" class="sl-method" data-method="debito" aria-pressed="false">Débito</button>
+                <button type="button" class="sl-method" data-method="credito" aria-pressed="false">Crédito</button>
+            </div>
+
+            <div class="sl-pay-row__select">{{ form.method }}</div>
+            {% for error in form.method.errors %}<p class="bk-error">{{ error }}</p>{% endfor %}
+
+            <div class="sl-pay-row__machine" data-pay-machine-wrap>{{ form.machine }}</div>
+            {% for error in form.machine.errors %}<p class="bk-error">{{ error }}</p>{% endfor %}
+
+            <div class="sl-pay-row__amount">
+                <div class="bk-input"><span class="bk-input__prefix">R$</span>{{ form.amount }}</div>
+                <button type="button" class="bk-btn bk-btn--ghost sl-js-only" data-pay-fill>Usar o que falta</button>
+            </div>
+            {% for error in form.amount.errors %}<p class="bk-error">{{ error }}</p>{% endfor %}
+
+            <p class="sl-pay-row__preview" data-pay-preview aria-live="polite"></p>
+        </div>
+        {% endfor %}
+
+        <button type="button" class="bk-btn bk-btn--ghost bk-btn--block sl-js-only" data-pay-add hidden>+ Dividir em outra forma de pagamento</button>
+
+        <div class="sl-pay__foot">
+            <div class="sl-pay__foot-total"><span>Total</span><strong>R$ {{ total }}</strong></div>
+            <button type="submit" class="bk-btn bk-btn--success" data-pay-submit {% if total <= 0 %}disabled{% endif %}>Fechar comanda</button>
+        </div>
+    </form>
+</section>

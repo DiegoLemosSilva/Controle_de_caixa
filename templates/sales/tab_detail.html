@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% load static %}
 
-{% block title %}Comanda #{{ tab.number }} - Controle de Caixa{% endblock %}
+{% block title %}Comanda #{{ tab.number }} - APP Gestão Financeira e Estoque{% endblock %}
 {% block extra_head %}
 <link rel="stylesheet" href="{% static 'css/inventory/bulk.css' %}">
 <link rel="stylesheet" href="{% static 'css/sales/sales.css' %}">
@@ -42,7 +42,7 @@
                     </div>
                     <button type="submit" class="bk-btn bk-btn--primary">Lançar</button>
                 </form>
-                <p class="bk-hint">O estoque é baixado ao lançar. Se faltar estoque, o sistema só avisa.</p>
+                <p class="bk-hint">O estoque é baixado ao lançar. Produtos sem estoque não podem ser lançados.</p>
             </section>
             {% endif %}
 
@@ -78,24 +78,7 @@
 
         <aside class="sl-side">
             {% if tab.is_open %}
-            <section class="bk-card" aria-labelledby="sl-close-title">
-                <h2 class="bk-card__title" id="sl-close-title">Fechar comanda</h2>
-                <p class="bk-muted bk-lead">A soma dos pagamentos deve ser R$ {{ total }}. Cada pagamento gera uma receita; cartão exige maquininha.</p>
-                <form method="post" action="{% url 'sales:tab_close' tab.pk %}" novalidate>
-                    {% csrf_token %}
-                    {% for form in payment_forms %}
-                    <div class="sl-pay-row">
-                        {{ form.method }}
-                        {% for error in form.method.errors %}<p class="bk-error">{{ error }}</p>{% endfor %}
-                        {{ form.machine }}
-                        {% for error in form.machine.errors %}<p class="bk-error">{{ error }}</p>{% endfor %}
-                        {{ form.amount }}
-                        {% for error in form.amount.errors %}<p class="bk-error">{{ error }}</p>{% endfor %}
-                    </div>
-                    {% endfor %}
-                    <button type="submit" class="bk-btn bk-btn--success bk-btn--block" {% if total <= 0 %}disabled{% endif %}>Fechar comanda</button>
-                </form>
-            </section>
+            {% include "sales/_payment_panel.html" %}
             {% endif %}
 
             {% if payments %}
@@ -129,4 +112,8 @@
 
 {% block extra_scripts %}
 <script src="{% static 'js/revenues/scheduled_confirm.js' %}" defer></script>
+{% if tab.is_open %}
+{{ machines_rates|json_script:"machines-rates" }}
+<script src="{% static 'js/sales/tab_payment.js' %}" defer></script>
+{% endif %}
 {% endblock %}

@@ -56,19 +56,28 @@ class StockMovementServiceTests(InventoryBaseTestCase):
 
     def test_sale_output_and_reversal(self):
         register_entry(self.business, self.user, self.product, Decimal('5'))
-        movement, warning = register_sale_output(self.business, self.user, self.product, Decimal('2'))
+        movement = register_sale_output(self.business, self.user, self.product, Decimal('2'))
         self.assertEqual(movement.quantity, Decimal('-2'))
-        self.assertFalse(warning)
         self.assertEqual(stock_of(self.product), Decimal('3'))
         register_sale_reversal(self.business, self.user, self.product, Decimal('2'))
         self.assertEqual(stock_of(self.product), Decimal('5'))
 
-    def test_insufficient_stock_only_warns_and_allows_negative(self):
+    def test_insufficient_stock_blocks_sale_output(self):
         register_entry(self.business, self.user, self.product, Decimal('1'))
-        movement, warning = register_sale_output(self.business, self.user, self.product, Decimal('3'))
-        self.assertTrue(warning)
-        self.assertEqual(stock_of(self.product), Decimal('-2'))
-        self.assertTrue(StockMovement.objects.filter(pk=movement.pk).exists())
+        with self.assertRaises(ValidationError) as ctx:
+            register_sale_output(self.business, self.user, self.product, Decimal('3'))
+        self.assertIn('disponível 1', str(ctx.exception))
+        self.assertEqual(stock_of(self.product), Decimal('1'))
+        self.assertFalse(
+            StockMovement.objects.filter(kind=StockMovement.KIND_SALE).exists()
+        )
+
+    def test_sale_output_of_exact_stock_is_allowed(self):
+        register_entry(self.business, self.user, self.product, Decimal('3'))
+        register_sale_output(self.business, self.user, self.product, Decimal('3'))
+        self.assertEqual(stock_of(self.product), Decimal('0'))
+        with self.assertRaises(ValidationError):
+            register_sale_output(self.business, self.user, self.product, Decimal('1'))
 
     def test_invalid_quantities_are_rejected(self):
         for value in ('0', '-1', 'abc', 'NaN', 'Infinity'):
@@ -238,7 +247,7 @@ class InventoryViewTests(InventoryBaseTestCase):
 
     def test_undo_rejects_sales_and_other_business(self):
         register_entry(self.business, self.user, self.product, Decimal('5'))
-        sale, _ = register_sale_output(self.business, self.user, self.product, Decimal('1'))
+        sale = register_sale_output(self.business, self.user, self.product, Decimal('1'))
         with self.assertRaises(ValidationError):
             undo_stock_movement(self.business, self.user, sale)
         foreign = register_entry(self.other, self.other_user, self.other_product, Decimal('4'))
@@ -253,7 +262,7 @@ class InventoryViewTests(InventoryBaseTestCase):
 
     def test_undo_button_shown_only_for_undoable_movements(self):
         entry = register_entry(self.business, self.user, self.product, Decimal('5'))
-        sale, _ = register_sale_output(self.business, self.user, self.product, Decimal('1'))
+        sale = register_sale_output(self.business, self.user, self.product, Decimal('1'))
         response = self.client.get(reverse('inventory:stock_movement', args=[self.product.pk]))
         self.assertContains(response, reverse('inventory:stock_movement_undo', args=[entry.pk]))
         self.assertNotContains(response, reverse('inventory:stock_movement_undo', args=[sale.pk]))

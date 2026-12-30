@@ -3,7 +3,7 @@ Regras de negócio das comandas.
 
 - A baixa do estoque ocorre quando o item é lançado na comanda aberta.
 - Remover item ou cancelar a comanda gera movimento de estorno.
-- Estoque insuficiente apenas gera aviso (nunca bloqueia).
+- Não se vende o que não está em estoque: sem saldo suficiente, o lançamento é recusado.
 - Fechar a comanda cria uma Receita por pagamento (`create_revenue`), então
   maquininha, taxa e arredondamento seguem as regras já existentes.
 - Fiado NÃO faz parte da comanda (continua apenas como controle).
@@ -81,7 +81,7 @@ def add_item(business, user, tab, product, quantity):
     """
     Lança um item na comanda aberta e baixa o estoque na hora.
 
-    Retorna (item, aviso). `aviso` é True quando o estoque ficou negativo.
+    Recusa o lançamento quando o estoque não cobre a quantidade.
     """
     tab = _locked_tab(business, tab)
     if not tab.is_open:
@@ -97,7 +97,7 @@ def add_item(business, user, tab, product, quantity):
     subtotal = (quantity * product.sale_price).quantize(CENT, rounding=ROUND_HALF_UP)
     if subtotal <= 0:
         raise ValidationError('O valor do item deve ser maior que zero.')
-    movement, warning = register_sale_output(
+    movement = register_sale_output(
         business, user, product, quantity, _tab_description(tab),
     )
     item = TabItem.objects.create(
@@ -111,7 +111,7 @@ def add_item(business, user, tab, product, quantity):
         added_by=user,
         movement=movement,
     )
-    return item, warning
+    return item
 
 
 @transaction.atomic

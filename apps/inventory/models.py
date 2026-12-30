@@ -141,6 +141,7 @@ class StockMovement(TimestampedModel):
     KIND_BOTTLING = 'bottling'
     KIND_BOTTLING_UNDO = 'bottling_undo'
     KIND_UNDO = 'undo'
+    KIND_RETURN_TO_BULK = 'return_to_bulk'
     KIND_CHOICES = [
         (KIND_ENTRY, 'Entrada'),
         (KIND_ADJUSTMENT, 'Ajuste'),
@@ -150,6 +151,7 @@ class StockMovement(TimestampedModel):
         (KIND_BOTTLING, 'Engarrafamento'),
         (KIND_BOTTLING_UNDO, 'Estorno de engarrafamento'),
         (KIND_UNDO, 'Operação desfeita'),
+        (KIND_RETURN_TO_BULK, 'Devolvido ao estoque bruto'),
     ]
     # Movimentos lançados manualmente, que o dono pode desfazer por estorno.
     UNDOABLE_KINDS = (KIND_ENTRY, KIND_ADJUSTMENT, KIND_LOSS)
@@ -269,12 +271,14 @@ class BulkMovement(TimestampedModel):
     KIND_ADJUSTMENT = 'adjustment'
     KIND_BOTTLING = 'bottling'
     KIND_BOTTLING_UNDO = 'bottling_undo'
+    KIND_RETURN_FROM_PRODUCT = 'return_from_product'
     KIND_CHOICES = [
         (KIND_ENTRY, 'Entrada'),
         (KIND_LOSS, 'Perda'),
         (KIND_ADJUSTMENT, 'Ajuste'),
         (KIND_BOTTLING, 'Engarrafamento'),
         (KIND_BOTTLING_UNDO, 'Estorno de engarrafamento'),
+        (KIND_RETURN_FROM_PRODUCT, 'Devolução de produto inativado'),
     ]
 
     business = models.ForeignKey(

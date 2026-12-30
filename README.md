@@ -201,7 +201,7 @@ Os testes cobrem, entre outros pontos exigidos pelo `AGENTS.md`:
 - Estoque por movimentos (entrada, perda, ajuste, saída por venda e estorno),
   imutabilidade dos movimentos e isolamento entre empresas.
 - Comandas: preço copiado para o item, baixa de estoque ao lançar o item,
-  aviso (sem bloqueio) de estoque insuficiente, pagamento dividido com soma
+  bloqueio de item sem estoque suficiente, pagamento dividido com soma
   igual ao total, geração de Receitas no fechamento, cancelamento com estorno
   de estoque e das Receitas, proteção das Receitas de comanda contra edição,
   cancelamento ou exclusão diretos, e permissões do Operador.
@@ -240,7 +240,9 @@ Os testes cobrem, entre outros pontos exigidos pelo `AGENTS.md`:
   (celular), o fechamento com pagamentos. Lance itens e feche com uma
   ou mais formas de pagamento (a soma deve ser igual ao total). O estoque é
   baixado assim que o item é lançado; remover o item estorna a baixa. Se
-  faltar estoque, o sistema apenas avisa (estoque negativo é permitido).
+  faltar estoque, o lançamento é recusado e a mensagem informa o saldo
+  disponível; na lista de produtos da comanda, os itens sem estoque ficam
+  desativados.
 - Cada pagamento da comanda fechada gera uma **Receita** (com a maquininha e a
   taxa da época). O dinheiro continua sendo contado somente em Receitas.
 - Receitas geradas por comanda não podem ser editadas nem canceladas na tela
@@ -262,8 +264,7 @@ Os testes cobrem, entre outros pontos exigidos pelo `AGENTS.md`:
   são listados nessa tela; seus saldos e vínculos não são transferidos.
   A tela também mostra os **litros engarrafados em estoque**: para cada produto
   ligado a um tanque, unidades em estoque de venda × volume da garrafa, com o
-  total em litros e o detalhe por produto. Vendas reduzem esse total; estoque
-  negativo não entra na soma.
+  total em litros e o detalhe por produto. Vendas reduzem esse total.
 - **Volume do produto:** informado em **mL ou L** no cadastro (o sistema
   converte e grava em litros). Vários produtos (500 mL, 1 L, 2 L) saem da
   mesma Pinga.

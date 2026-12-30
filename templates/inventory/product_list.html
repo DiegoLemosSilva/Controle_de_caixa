@@ -49,19 +49,18 @@
                     <div class="bk-pcard__badges">
                         {% if product.volume_label %}<span class="bk-badge bk-badge--vol">{{ product.volume_label }}</span>{% endif %}
                         {% if product.is_active %}<span class="bk-badge bk-badge--on">Ativo</span>{% else %}<span class="bk-badge bk-badge--off">Inativo</span>{% endif %}
-                        {% if product.current_stock < 0 %}<span class="bk-badge bk-badge--neg">Negativo</span>{% endif %}
                     </div>
                 </div>
                 <span class="bk-pcard__price">R$ {{ product.sale_price }}</span>
             </div>
-            <div class="bk-pcard__stock{% if product.current_stock < 0 %} bk-pcard__stock--neg{% endif %}">
+            <div class="bk-pcard__stock">
                 <span class="bk-muted">Em estoque</span>
                 <strong>{{ product.current_stock|floatformat:"-3" }} un</strong>
             </div>
             <div class="bk-pcard__actions">
                 <a href="{% url 'inventory:stock_movement' product.pk %}" class="bk-btn bk-btn--dark bk-btn--wide">Movimentações</a>
                 <a href="{% url 'inventory:product_update' product.pk %}" class="bk-btn bk-btn--ghost">Editar</a>
-                <form method="post" action="{% url 'inventory:product_toggle_active' product.pk %}">
+                <form method="post" action="{% url 'inventory:product_toggle_active' product.pk %}"{% if product.is_active and product.return_units > 0 %} class="js-confirm" data-confirm="Inativar este produto? {{ product.return_units|floatformat:'-3' }} garrafa(s) ({{ product.return_liters|floatformat:'-3' }} L) voltarão para o estoque bruto."{% endif %}>
                     {% csrf_token %}
                     <button type="submit" class="bk-btn bk-btn--ghost">{% if product.is_active %}Inativar{% else %}Ativar{% endif %}</button>
                 </form>
@@ -84,4 +83,8 @@
     </nav>
     {% endif %}
 </div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script src="{% static 'js/revenues/scheduled_confirm.js' %}" defer></script>
 {% endblock %}

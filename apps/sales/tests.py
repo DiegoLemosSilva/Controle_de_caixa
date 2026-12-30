@@ -94,8 +94,7 @@ class TabItemTests(SalesBaseTestCase):
 
     def test_item_copies_price_and_discounts_stock_immediately(self):
         tab = open_tab(self.business, self.user, self.customer)
-        item, warning = add_item(self.business, self.user, tab, self.beer, Decimal('3'))
-        self.assertFalse(warning)
+        item = add_item(self.business, self.user, tab, self.beer, Decimal('3'))
         self.assertEqual(item.unit_price, Decimal('8.00'))
         self.assertEqual(item.unit_cost, Decimal('4.00'))
         self.assertEqual(item.product_name, 'Cerveja')
@@ -105,7 +104,7 @@ class TabItemTests(SalesBaseTestCase):
 
     def test_changing_product_does_not_change_old_items(self):
         tab = open_tab(self.business, self.user, self.customer)
-        item, _ = add_item(self.business, self.user, tab, self.beer, Decimal('1'))
+        item = add_item(self.business, self.user, tab, self.beer, Decimal('1'))
         self.beer.sale_price = Decimal('50.00')
         self.beer.name = 'Outra'
         self.beer.save()
@@ -114,16 +113,44 @@ class TabItemTests(SalesBaseTestCase):
         self.assertEqual(item.product_name, 'Cerveja')
         self.assertEqual(tab.total, Decimal('8.00'))
 
-    def test_insufficient_stock_only_warns(self):
+    def test_insufficient_stock_blocks_item(self):
         tab = open_tab(self.business, self.user, self.customer)
-        item, warning = add_item(self.business, self.user, tab, self.beer, Decimal('25'))
-        self.assertTrue(warning)
-        self.assertEqual(stock_of(self.beer), Decimal('-5'))
-        self.assertTrue(TabItem.objects.filter(pk=item.pk).exists())
+        with self.assertRaises(ValidationError) as ctx:
+            add_item(self.business, self.user, tab, self.beer, Decimal('25'))
+        self.assertIn('Estoque insuficiente', str(ctx.exception))
+        self.assertIn('disponível 20', str(ctx.exception))
+        self.assertEqual(stock_of(self.beer), Decimal('20'))
+        self.assertFalse(TabItem.objects.exists())
+        self.assertEqual(StockMovement.objects.filter(kind=StockMovement.KIND_SALE).count(), 0)
+
+    def test_can_sell_exactly_the_available_stock(self):
+        tab = open_tab(self.business, self.user, self.customer)
+        add_item(self.business, self.user, tab, self.beer, Decimal('20'))
+        self.assertEqual(stock_of(self.beer), Decimal('0'))
+        with self.assertRaises(ValidationError):
+            add_item(self.business, self.user, tab, self.beer, Decimal('1'))
+        self.assertEqual(TabItem.objects.count(), 1)
+
+    def test_product_without_stock_cannot_be_sold(self):
+        empty = Product.objects.create(
+            business=self.business, name='Vazio', sale_price=Decimal('5.00'),
+        )
+        tab = open_tab(self.business, self.user, self.customer)
+        with self.assertRaises(ValidationError) as ctx:
+            add_item(self.business, self.user, tab, empty, Decimal('1'))
+        self.assertIn('disponível 0', str(ctx.exception))
+        self.assertFalse(TabItem.objects.exists())
+
+    def test_removing_item_makes_stock_available_again(self):
+        tab = open_tab(self.business, self.user, self.customer)
+        item = add_item(self.business, self.user, tab, self.beer, Decimal('20'))
+        remove_item(self.business, self.user, item)
+        add_item(self.business, self.user, tab, self.beer, Decimal('20'))
+        self.assertEqual(stock_of(self.beer), Decimal('0'))
 
     def test_remove_item_reverses_stock_and_keeps_history(self):
         tab = open_tab(self.business, self.user, self.customer)
-        item, _ = add_item(self.business, self.user, tab, self.beer, Decimal('4'))
+        item = add_item(self.business, self.user, tab, self.beer, Decimal('4'))
         remove_item(self.business, self.user, item)
         item.refresh_from_db()
         self.assertTrue(item.is_removed)
@@ -391,14 +418,27 @@ class TabViewTests(SalesBaseTestCase):
         self.assertEqual(tab.total, Decimal('16.00'))
         self.assertEqual(stock_of(self.beer), Decimal('18'))
 
-    def test_insufficient_stock_shows_warning_but_adds_item(self):
+    def test_insufficient_stock_is_blocked_by_view(self):
         tab = open_tab(self.business, self.user, self.customer)
         response = self.client.post(
             reverse('sales:tab_detail', args=[tab.pk]),
-            {'product': self.beer.pk, 'quantity': '30'}, follow=True,
+            {'product': self.beer.pk, 'quantity': '30'},
         )
+        self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'Estoque insuficiente')
-        self.assertEqual(TabItem.objects.count(), 1)
+        self.assertFalse(TabItem.objects.exists())
+        self.assertEqual(stock_of(self.beer), Decimal('20'))
+
+    def test_select_shows_stock_and_disables_products_without_stock(self):
+        empty = Product.objects.create(
+            business=self.business, name='Vazio', sale_price=Decimal('5.00'),
+        )
+        tab = open_tab(self.business, self.user, self.customer)
+        response = self.client.get(reverse('sales:tab_detail', args=[tab.pk]))
+        self.assertContains(response, 'Cerveja (20 em estoque)')
+        self.assertContains(response, 'Vazio (sem estoque)')
+        self.assertContains(response, f'value="{empty.pk}" disabled')
+        self.assertNotContains(response, f'value="{self.beer.pk}" disabled')
 
     def test_product_from_other_business_is_rejected_by_view(self):
         tab = open_tab(self.business, self.user, self.customer)
@@ -461,7 +501,7 @@ class TabViewTests(SalesBaseTestCase):
 
     def test_remove_item_via_view(self):
         tab = open_tab(self.business, self.user, self.customer)
-        item, _ = add_item(self.business, self.user, tab, self.beer, Decimal('2'))
+        item = add_item(self.business, self.user, tab, self.beer, Decimal('2'))
         response = self.client.post(reverse('sales:tab_remove_item', args=[tab.pk, item.pk]))
         self.assertEqual(response.status_code, 302)
         self.assertEqual(stock_of(self.beer), Decimal('20'))

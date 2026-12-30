@@ -21,9 +21,11 @@ from .services import (
     bottle,
     DEFAULT_BULK_NAME,
     bulk_balances,
+    deactivate_product,
     register_bulk_adjustment,
     register_bulk_loss,
     register_bulk_purchase,
+    return_preview,
     stock_balances,
     undo_bottling,
     undo_stock_movement,
@@ -68,6 +70,9 @@ class ProductListView(BusinessRequiredMixin, ListView):
         balances = stock_balances(self.business)
         for product in context['products']:
             product.current_stock = balances.get(product.pk, 0)
+            product.return_units, product.return_liters = return_preview(
+                self.business, product
+            )
         # Totais do painel (todos os produtos ativos da empresa, não só a página).
         active = Product.objects.filter(business=self.business, is_active=True)
         total_units = Decimal('0')
@@ -110,10 +115,23 @@ class ProductUpdateView(ProductFormMixin, BusinessRequiredMixin, UpdateView):
 class ProductToggleActiveView(BusinessRequiredMixin, View):
     def post(self, request, pk):
         product = get_object_or_404(Product, pk=pk, business=self.business)
-        product.is_active = not product.is_active
-        product.save(update_fields=['is_active', 'updated_at'])
-        state = 'ativado' if product.is_active else 'inativado'
-        messages.success(request, f'Produto "{product.name}" {state}.')
+        if product.is_active:
+            try:
+                units, liters = deactivate_product(self.business, request.user, product)
+            except ValidationError as exc:
+                messages.error(request, _error_message(exc))
+            else:
+                text = f'Produto "{product.name}" inativado.'
+                if units > 0:
+                    text += (
+                        f' {units.normalize():f} garrafa(s) ({liters.normalize():f} L) '
+                        'voltaram para o estoque bruto.'
+                    )
+                messages.success(request, text)
+        else:
+            product.is_active = True
+            product.save(update_fields=['is_active', 'updated_at'])
+            messages.success(request, f'Produto "{product.name}" ativado.')
         return redirect('inventory:product_list')
 
 

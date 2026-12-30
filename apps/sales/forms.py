@@ -4,9 +4,10 @@ from django import forms
 
 from apps.customers.models import Customer
 from apps.inventory.models import Product
+from apps.inventory.services import stock_balances
 from apps.revenues.models import CardMachine, Revenue
 
-PAYMENT_ROWS = 3
+PAYMENT_ROWS = 4
 
 
 class TabOpenForm(forms.Form):
@@ -41,10 +42,26 @@ class TabOpenForm(forms.Form):
         return matches[0]
 
 
+class StockSelect(forms.Select):
+    """Select que desativa os produtos sem estoque."""
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.disabled_values = frozenset()
+
+    def create_option(self, name, value, label, selected, index, subindex=None, attrs=None):
+        option = super().create_option(
+            name, value, label, selected, index, subindex=subindex, attrs=attrs,
+        )
+        if str(getattr(value, 'value', value)) in self.disabled_values:
+            option['attrs']['disabled'] = True
+        return option
+
+
 class TabItemForm(forms.Form):
     product = forms.ModelChoiceField(
         label='Produto', queryset=Product.objects.none(), empty_label='Selecione o produto',
-        widget=forms.Select(attrs={'class': 'form-select'}),
+        widget=StockSelect(attrs={'class': 'form-select'}),
     )
     quantity = forms.DecimalField(
         label='Quantidade', max_digits=12, decimal_places=3, min_value=Decimal('0.001'),
@@ -54,9 +71,21 @@ class TabItemForm(forms.Form):
 
     def __init__(self, *args, business, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields['product'].queryset = Product.objects.filter(
-            business=business, is_active=True
-        ).order_by('name')
+        products = Product.objects.filter(business=business, is_active=True).order_by('name')
+        self.fields['product'].queryset = products
+        balances = stock_balances(business)
+
+        def label(product):
+            stock = balances.get(product.pk, Decimal('0'))
+            if stock <= 0:
+                return f'{product.name} (sem estoque)'
+            return f'{product.name} ({stock.normalize():f} em estoque)'
+
+        self.fields['product'].label_from_instance = label
+        self.fields['product'].widget.disabled_values = frozenset(
+            str(pk) for pk in products.values_list('pk', flat=True)
+            if balances.get(pk, Decimal('0')) <= 0
+        )
 
 
 class TabPaymentRowForm(forms.Form):

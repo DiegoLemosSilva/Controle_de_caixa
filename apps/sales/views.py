@@ -6,6 +6,8 @@ from django.views import View
 from apps.businesses.mixins import BusinessRequiredMixin
 from apps.businesses.services import user_is_operator
 
+from apps.revenues.models import CardMachine
+
 from .forms import PAYMENT_ROWS, TabItemForm, TabOpenForm, TabPaymentRowForm
 from .models import Tab, TabItem
 from .services import add_item, cancel_tab, close_tab, open_tab, remove_item
@@ -82,6 +84,15 @@ class TabDetailView(BusinessRequiredMixin, View):
             'payments': tab.payments.select_related('revenue', 'machine'),
             'item_form': item_form or TabItemForm(business=self.business),
             'payment_forms': payment_forms or self._payment_forms(),
+            'machines_rates': {
+                str(machine.pk): {
+                    'debito': str(machine.debit_rate),
+                    'credito': str(machine.credit_rate),
+                }
+                for machine in CardMachine.objects.filter(
+                    business=self.business, is_active=True
+                )
+            },
             'can_cancel': not user_is_operator(request.user),
         })
 
@@ -94,7 +105,7 @@ class TabDetailView(BusinessRequiredMixin, View):
         form = TabItemForm(request.POST, business=self.business)
         if form.is_valid():
             try:
-                item, warning = add_item(
+                item = add_item(
                     self.business, request.user, tab,
                     form.cleaned_data['product'], form.cleaned_data['quantity'],
                 )
@@ -102,12 +113,6 @@ class TabDetailView(BusinessRequiredMixin, View):
                 form.add_error(None, _error_message(exc))
             else:
                 messages.success(request, f'{item.quantity} x {item.product_name} lançado.')
-                if warning:
-                    messages.warning(
-                        request,
-                        f'Estoque insuficiente de "{item.product_name}": o saldo ficou negativo. '
-                        'O item foi lançado mesmo assim.',
-                    )
                 return redirect('sales:tab_detail', pk=tab.pk)
         return self.render_tab(request, tab, item_form=form)
 

@@ -2,8 +2,8 @@
 Regras de negócio do estoque.
 
 O saldo de um produto é sempre a soma dos movimentos (StockMovement).
-Movimentos nunca são editados nem apagados. Estoque negativo é permitido
-(AGENTS.md, seção 8): a falta de estoque apenas gera aviso.
+Movimentos nunca são editados nem apagados. Não se vende o que não está em
+estoque: a saída por venda é recusada quando o saldo não cobre a quantidade.
 """
 
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
@@ -162,18 +162,26 @@ def undo_stock_movement(business, user, movement):
     )
 
 
+@transaction.atomic
 def register_sale_output(business, user, product, quantity, reason=''):
     """
-    Saída por venda (usada pelas comandas). Retorna (movimento, aviso),
-    onde aviso é True quando o saldo ficou negativo. Nunca bloqueia.
+    Saída por venda (usada pelas comandas). Recusa a venda quando o estoque
+    não cobre a quantidade. O produto fica travado durante a conferência,
+    para duas vendas simultâneas não passarem juntas.
     """
     quantity = to_quantity(quantity)
     if quantity <= 0:
         raise ValidationError('A quantidade vendida deve ser maior que zero.')
-    movement = record_movement(
-        business, user, product, StockMovement.KIND_SALE, -quantity, reason,
+    locked = _locked_product(business, product)
+    available = stock_of(locked)
+    if available < quantity:
+        disponivel = f'{available.normalize():f}' if available > 0 else '0'
+        raise ValidationError(
+            f'Estoque insuficiente de "{locked.name}": disponível {disponivel}.'
+        )
+    return record_movement(
+        business, user, locked, StockMovement.KIND_SALE, -quantity, reason,
     )
-    return movement, stock_of(movement.product) < 0
 
 
 def register_sale_reversal(business, user, product, quantity, reason=''):
@@ -388,6 +396,43 @@ def bottle(business, user, product, units):
         volume_per_unit=product.bulk_volume, liters=liters,
         bulk_movement=bulk_move, stock_movement=stock_move, created_by=user,
     )
+
+
+def return_preview(business, product):
+    """Quantas garrafas e litros voltariam ao tanque se o produto fosse inativado."""
+    units = stock_of(product)
+    if (units <= 0 or product.bulk_stock_id is None or product.bulk_volume is None):
+        return ZERO, ZERO
+    liters = (units * product.bulk_volume).quantize(QUANTITY_STEP, rounding=ROUND_HALF_UP)
+    return units, liters
+
+
+@transaction.atomic
+def deactivate_product(business, user, product):
+    """
+    Inativa o produto. Se ainda houver garrafas em estoque, elas saem do
+    estoque de venda e os litros correspondentes voltam ao tanque, por
+    movimentos novos (nada é apagado). Retorna (unidades, litros) devolvidos.
+    """
+    product = _locked_product(business, product)
+    if not product.is_active:
+        raise ValidationError('O produto já está inativo.')
+    units, liters = ZERO, ZERO
+    if product.bulk_stock_id is not None and product.bulk_volume is not None:
+        units, liters = return_preview(business, product)
+        if units > 0:
+            bulk = _locked_bulk(business, product.bulk_stock)
+            record_movement(
+                business, user, product, StockMovement.KIND_RETURN_TO_BULK, -units,
+                f'Produto inativado: {liters} L devolvidos ao tanque {bulk.name}',
+            )
+            record_bulk_movement(
+                business, user, bulk, BulkMovement.KIND_RETURN_FROM_PRODUCT, liters,
+                f'Produto inativado: {units.normalize():f} x {product.name}',
+            )
+    product.is_active = False
+    product.save(update_fields=['is_active', 'updated_at'])
+    return units, liters
 
 
 @transaction.atomic

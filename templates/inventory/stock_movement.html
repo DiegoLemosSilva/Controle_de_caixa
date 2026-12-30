@@ -26,15 +26,11 @@
         <a href="{% url 'inventory:product_update' product.pk %}" class="bk-btn bk-btn--ghost">Editar produto</a>
     </header>
 
-    <section class="bk-summary bk-summary--single {% if current_stock < 0 %}bk-summary--alert{% endif %}" aria-label="Saldo do produto">
+    <section class="bk-summary bk-summary--single" aria-label="Saldo do produto">
         <div>
             <p class="bk-eyebrow">Estoque de venda</p>
             <p class="bk-total">{{ current_stock|floatformat:"-3" }}<span>un</span></p>
-            {% if current_stock < 0 %}
-            <p class="bk-error">Estoque negativo: engarrafe mais unidades para regularizar.</p>
-            {% else %}
             <p class="bk-muted">Soma de todas as movimentações abaixo.</p>
-            {% endif %}
         </div>
     </section>
 
