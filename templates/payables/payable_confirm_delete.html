@@ -1,33 +1,51 @@
 {% extends "base.html" %}
+{% load static %}
 
-{% block title %}Excluir conta - Controle de Caixa{% endblock %}
+{% block title %}Excluir conta - APP Gestão Financeira e Estoque{% endblock %}
+{% block extra_head %}
+<link rel="stylesheet" href="{% static 'css/inventory/bulk.css' %}">
+<link rel="stylesheet" href="{% static 'css/people.css' %}">
+{% endblock %}
 
 {% block content %}
-<h1 class="h3">Excluir conta</h1>
-<p>Conta: <strong>{{ payable.description }}</strong><br>
-Data prevista: {{ payable.due_date|date:"d/m/Y" }}</p>
-<div class="alert alert-warning">
-    A exclusão é definitiva. Se a conta estiver paga, o valor deixa de entrar nos totais de gastos.
+<div class="bk">
+    <header class="bk-head">
+        <div>
+            <a href="{% url 'payables:payable_list' %}?year={{ payable.due_date.year }}&month={{ payable.due_date.month }}" class="bk-crumb">← Contas a pagar</a>
+            <h1 class="bk-title">Excluir conta</h1>
+            <p class="bk-subtitle"><strong>{{ payable.description }}</strong> · previsto para {{ payable.due_date|date:"d/m/Y" }}</p>
+        </div>
+    </header>
+
+    <section class="bk-card pe-form">
+        <div class="bk-alert" role="alert">
+            A exclusão é definitiva. Se a conta estiver paga, o valor deixa de entrar nos totais de gastos.
+        </div>
+        <form method="post">
+            {% csrf_token %}
+            {% if payable.series %}
+            <fieldset class="bk-field">
+                <legend class="bk-label">O que deseja excluir?</legend>
+                <label class="bk-choice">
+                    <input type="radio" name="scope" id="scope-single" value="single" required>
+                    <span class="bk-choice__body"><span class="bk-choice__name">Somente este lançamento</span></span>
+                </label>
+                <label class="bk-choice">
+                    <input type="radio" name="scope" id="scope-series" value="series" required>
+                    <span class="bk-choice__body">
+                        <span class="bk-choice__name">Série a partir de {{ payable.due_date|date:"m/Y" }}</span>
+                        <span class="bk-choice__meta">Inclui todo o mês. Meses anteriores são preservados; as contas, pagas ou não, são excluídas.</span>
+                    </span>
+                </label>
+            </fieldset>
+            {% else %}
+            <input type="hidden" name="scope" value="single">
+            {% endif %}
+            <div class="bk-actions">
+                <button type="submit" class="bk-btn bk-btn--danger">Confirmar exclusão definitiva</button>
+                <a class="bk-btn bk-btn--ghost" href="{% url 'payables:payable_list' %}?year={{ payable.due_date.year }}&month={{ payable.due_date.month }}">Voltar</a>
+            </div>
+        </form>
+    </section>
 </div>
-<form method="post">
-    {% csrf_token %}
-    {% if payable.series %}
-    <fieldset class="mb-3">
-        <legend class="fs-6">O que deseja excluir?</legend>
-        <div class="form-check">
-            <input class="form-check-input" type="radio" name="scope" id="scope-single" value="single" required>
-            <label class="form-check-label" for="scope-single">Somente este lançamento</label>
-        </div>
-        <div class="form-check">
-            <input class="form-check-input" type="radio" name="scope" id="scope-series" value="series" required>
-            <label class="form-check-label" for="scope-series">Série a partir de {{ payable.due_date|date:"m/Y" }} (inclui todo o mês)</label>
-        </div>
-    </fieldset>
-    <p>Meses anteriores serão preservados. As contas, pagas ou não, serão excluídas a partir do mês escolhido.</p>
-    {% else %}
-    <input type="hidden" name="scope" value="single">
-    {% endif %}
-    <button type="submit" class="btn btn-danger">Confirmar exclusão definitiva</button>
-    <a class="btn btn-outline-secondary" href="{% url 'payables:payable_list' %}?year={{ payable.due_date.year }}&month={{ payable.due_date.month }}">Voltar</a>
-</form>
 {% endblock %}

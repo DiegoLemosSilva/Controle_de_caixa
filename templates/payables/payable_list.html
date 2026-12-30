@@ -4,14 +4,19 @@
 {% block title %}Contas a pagar - Controle de Caixa{% endblock %}
 
 {% block extra_head %}
+<link rel="stylesheet" href="{% static 'css/inventory/bulk.css' %}">
 <link rel="stylesheet" href="{% static 'css/payables/payable_list.css' %}">
 {% endblock %}
 
 {% block content %}
-<div class="d-flex justify-content-between align-items-center mb-4">
-    <h1 class="h3 mb-0">Contas a pagar</h1>
-    <a href="{% url 'payables:payable_create' %}" class="btn btn-primary btn-sm">Nova conta</a>
-</div>
+<div class="bk">
+<header class="bk-head">
+    <div>
+        <h1 class="bk-title">Contas a pagar</h1>
+        <p class="bk-subtitle">Compromissos do mês, com saldo, vencidas e pagamentos.</p>
+    </div>
+    <a href="{% url 'payables:payable_create' %}" class="bk-btn bk-btn--primary">Nova conta</a>
+</header>
 
 <div class="d-flex justify-content-between align-items-center mb-3">
     <a class="btn btn-outline-secondary btn-sm" href="?year={{ previous_year }}&month={{ previous_month }}" aria-label="Mês anterior">
@@ -218,5 +223,6 @@
             {% endfor %}
         </tbody>
     </table>
+</div>
 </div>
 {% endblock %}

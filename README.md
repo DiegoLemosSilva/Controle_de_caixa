@@ -439,6 +439,34 @@ biblioteca não carregar, o gráfico SVG original continua disponível. Ao adici
 a visualização adequada aos dados, preserve as definições dos indicadores,
 a acessibilidade e o isolamento entre empresas.
 
+## Sistema visual (interface)
+
+A identidade visual é definida por tokens CSS e reutilizada por todas as telas:
+
+- `static/css/tokens.css`: cores (marca, entrada/saída, texto, bordas), raios
+  e sombras (`--c-*`, `--radius*`, `--shadow*`). Para mudar a aparência do
+  sistema, altere os tokens aqui, não os valores nos CSS de cada tela.
+- `static/css/app.css`: base global, estilo dos alertas (mensagens do Django)
+  e ajustes de toque para celular.
+- `static/css/nav.css`: menu lateral e barra inferior.
+- `static/css/inventory/bulk.css`: componentes compartilhados com prefixo
+  `bk-` (cabeçalho de página, cartões, botões, campos, listas e selos). Telas
+  novas devem reutilizá-los em vez de criar estilos próprios.
+- `static/css/people.css` (prefixo `pe-`), `sales/sales.css` (`sl-`) e
+  `auth.css` (`au-`): complementos de Clientes/Fiados, Comandas e Login.
+- Telas com JavaScript próprio (Receitas, Planejamento, Projeção, formulários
+  de Contas a pagar) mantêm seus CSS, já alinhados aos tokens.
+
+As mensagens do Django usam `MESSAGE_TAGS` (`error` vira `danger`) para que
+os erros apareçam estilizados.
+
+Ícones do PWA (`static/icons/icon-180.png`, `icon-192.png`, `icon-512.png`)
+devem ter exatamente as dimensões do nome; o teste `test_mobile_pwa` valida
+isso. Para regenerá-los, redimensione `static/icons/logo-original.png`.
+
+O tanque legado por id (`/estoque/tanques/<id>/...`) foi removido: a gestão da
+Pinga é feita somente na tela **Estoque bruto**.
+
 ## Estrutura do projeto
 
 ```
@@ -478,11 +506,14 @@ static/             CSS, JS e arquivos do PWA
   atalho nem saldo de fiado. Fiados mostra o total em destaque, os saldos
   por cliente, a conta de cada cliente (lançar, receber e histórico) e o
   lançamento rápido, sempre com os valores visíveis.
-- **Navegação:** no computador, barra superior fixa com a página atual
-  destacada e o menu "Mais" (Estoque, Produtos, Contas a pagar,
-  Planejamento e Projeção). No celular, barra inferior com Receitas,
-  Comandas, Fiados, Contas e Menu, que abre uma folha com todas as áreas em
-  ícones. O Operador vê apenas Receitas, Comandas e Engarrafar.
+- **Navegação:** menu lateral escuro, agrupado em Operação (Receitas,
+  Comandas), Pessoas (Fiados, Clientes), Estoque (Estoque, Produtos) e
+  Finanças (Contas a pagar, Planejamento, Projeção), com a página atual
+  destacada. No computador a barra fica fixa e pode ser recolhida para só
+  ícones (a preferência fica salva no navegador). No celular o menu abre como
+  gaveta lateral pelo botão Menu, e há uma barra inferior com Receitas,
+  Comandas, Fiados, Contas e Menu. O Operador vê apenas Receitas, Comandas
+  e Engarrafar.
 - **Fiado** é apenas controle de dívida: é lançado direto no cliente
   (data, valor e descrição). Receber um pagamento de fiado abate a dívida
   (do mais antigo ao mais novo), mas **não gera receita**; para contar

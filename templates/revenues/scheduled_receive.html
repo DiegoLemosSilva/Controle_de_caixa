@@ -1,53 +1,54 @@
 {% extends "base.html" %}
 {% load static %}
 
-{% block title %}Confirmar recebimento - Controle de Caixa{% endblock %}
+{% block title %}Confirmar recebimento - APP Gestão Financeira e Estoque{% endblock %}
+{% block extra_head %}
+<link rel="stylesheet" href="{% static 'css/inventory/bulk.css' %}">
+<link rel="stylesheet" href="{% static 'css/people.css' %}">
+{% endblock %}
 
 {% block content %}
-<h1 class="h3 mb-3">Confirmar recebimento</h1>
-<div class="row">
-    <div class="col-12 col-md-7">
-        <div class="card mb-3">
-            <div class="card-body">
-                <div class="fw-bold">{{ scheduled.description }}</div>
-                <div class="text-muted small">
-                    Previsto para {{ scheduled.due_date|date:"d/m/Y" }}
-                    &middot; R$ {{ scheduled.expected_amount|floatformat:2 }}
-                </div>
-            </div>
+<div class="bk">
+    <header class="bk-head">
+        <div>
+            <a href="{% url 'revenues:scheduled_list' %}" class="bk-crumb">← Receitas a receber</a>
+            <h1 class="bk-title">Confirmar recebimento</h1>
+            <p class="bk-subtitle"><strong>{{ scheduled.description }}</strong> · previsto para {{ scheduled.due_date|date:"d/m/Y" }} · R$ {{ scheduled.expected_amount|floatformat:2 }}</p>
         </div>
+    </header>
 
+    <section class="bk-card pe-form">
         <form method="post" id="revenue-form" novalidate>
             {% csrf_token %}
-            {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors|join:" " }}</div>{% endif %}
-            <div class="mb-3">
-                <label class="form-label" for="{{ form.date.id_for_label }}">{{ form.date.label }}</label>
-                {{ form.date }}
-                {% if form.date.errors %}<div class="text-danger small">{{ form.date.errors|join:" " }}</div>{% endif %}
+            {% if form.non_field_errors %}<div class="bk-alert" role="alert">{{ form.non_field_errors|join:" " }}</div>{% endif %}
+            <div class="bk-field{% if form.date.errors %} bk-field--error{% endif %}">
+                <label class="bk-label" for="{{ form.date.id_for_label }}">{{ form.date.label }}</label>
+                <div class="bk-input">{{ form.date }}</div>
+                {% for error in form.date.errors %}<p class="bk-error">{{ error }}</p>{% endfor %}
             </div>
-            <div class="mb-3">
-                <label class="form-label" for="{{ form.method.id_for_label }}">{{ form.method.label }}</label>
-                {{ form.method }}
-                {% if form.method.errors %}<div class="text-danger small">{{ form.method.errors|join:" " }}</div>{% endif %}
+            <div class="bk-field{% if form.method.errors %} bk-field--error{% endif %}">
+                <label class="bk-label" for="{{ form.method.id_for_label }}">{{ form.method.label }}</label>
+                <div class="bk-input">{{ form.method }}</div>
+                {% for error in form.method.errors %}<p class="bk-error">{{ error }}</p>{% endfor %}
             </div>
-            <div class="mb-3" id="machine-group">
-                <label class="form-label" for="{{ form.machine.id_for_label }}">{{ form.machine.label }}</label>
-                {{ form.machine }}
-                {% if not has_machines %}
-                <div class="form-text">Cadastre uma maquininha para receber no cartão.</div>
-                {% endif %}
-                {% if form.machine.errors %}<div class="text-danger small">{{ form.machine.errors|join:" " }}</div>{% endif %}
+            <div class="bk-field{% if form.machine.errors %} bk-field--error{% endif %}" id="machine-group">
+                <label class="bk-label" for="{{ form.machine.id_for_label }}">{{ form.machine.label }}</label>
+                <div class="bk-input">{{ form.machine }}</div>
+                {% if not has_machines %}<p class="bk-hint">Cadastre uma maquininha para receber no cartão.</p>{% endif %}
+                {% for error in form.machine.errors %}<p class="bk-error">{{ error }}</p>{% endfor %}
             </div>
-            <div class="mb-3">
-                <label class="form-label" for="{{ form.gross_amount.id_for_label }}">{{ form.gross_amount.label }}</label>
-                {{ form.gross_amount }}
-                {% if form.gross_amount.errors %}<div class="text-danger small">{{ form.gross_amount.errors|join:" " }}</div>{% endif %}
+            <div class="bk-field{% if form.gross_amount.errors %} bk-field--error{% endif %}">
+                <label class="bk-label" for="{{ form.gross_amount.id_for_label }}">{{ form.gross_amount.label }}</label>
+                <div class="bk-input"><span class="bk-input__prefix">R$</span>{{ form.gross_amount }}</div>
+                {% for error in form.gross_amount.errors %}<p class="bk-error">{{ error }}</p>{% endfor %}
             </div>
-            <p class="text-muted" id="revenue-preview" aria-live="polite"></p>
-            <button type="submit" class="btn btn-success">Confirmar recebimento</button>
-            <a href="{% url 'revenues:scheduled_list' %}" class="btn btn-link">Voltar</a>
+            <p class="bk-muted" id="revenue-preview" aria-live="polite"></p>
+            <div class="bk-actions">
+                <button type="submit" class="bk-btn bk-btn--success">Confirmar recebimento</button>
+                <a href="{% url 'revenues:scheduled_list' %}" class="bk-btn bk-btn--ghost">Voltar</a>
+            </div>
         </form>
-    </div>
+    </section>
 </div>
 {% endblock %}
 

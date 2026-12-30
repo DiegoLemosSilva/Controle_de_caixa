@@ -1,39 +1,52 @@
 {% extends "base.html" %}
+{% load static %}
 
-{% block title %}Editar receita a receber - Controle de Caixa{% endblock %}
+{% block title %}Editar receita a receber - APP Gestão Financeira e Estoque{% endblock %}
+{% block extra_head %}
+<link rel="stylesheet" href="{% static 'css/inventory/bulk.css' %}">
+<link rel="stylesheet" href="{% static 'css/people.css' %}">
+{% endblock %}
 
 {% block content %}
-<h1 class="h3 mb-4">Editar receita a receber</h1>
-<div class="row">
-    <div class="col-12 col-md-7">
+<div class="bk">
+    <header class="bk-head">
+        <div>
+            <a href="{% url 'revenues:scheduled_list' %}" class="bk-crumb">← Receitas a receber</a>
+            <h1 class="bk-title">Editar receita a receber</h1>
+        </div>
+    </header>
+
+    <section class="bk-card pe-form">
         {% if scheduled.series %}
-        <div class="alert alert-info">
+        <div class="bk-alert" role="status">
             Esta receita faz parte de uma série {{ scheduled.series.get_kind_display|lower }}.
-            <a href="{% url 'revenues:scheduled_series_detail' scheduled.series.pk %}">Ver série completa</a>.
+            <a class="bk-link" href="{% url 'revenues:scheduled_series_detail' scheduled.series.pk %}">Ver série completa</a>.
             Alterações aqui afetam apenas esta previsão.
         </div>
         {% endif %}
 
         <form method="post" novalidate>
             {% csrf_token %}
-            <div class="mb-3">
-                <label class="form-label" for="{{ form.description.id_for_label }}">Descrição</label>
-                {{ form.description }}
-                {% if form.description.errors %}<div class="text-danger small">{{ form.description.errors|join:" " }}</div>{% endif %}
+            <div class="bk-field{% if form.description.errors %} bk-field--error{% endif %}">
+                <label class="bk-label" for="{{ form.description.id_for_label }}">Descrição</label>
+                <div class="bk-input">{{ form.description }}</div>
+                {% for error in form.description.errors %}<p class="bk-error">{{ error }}</p>{% endfor %}
             </div>
-            <div class="mb-3">
-                <label class="form-label" for="{{ form.amount.id_for_label }}">Valor</label>
-                {{ form.amount }}
-                {% if form.amount.errors %}<div class="text-danger small">{{ form.amount.errors|join:" " }}</div>{% endif %}
+            <div class="bk-field{% if form.amount.errors %} bk-field--error{% endif %}">
+                <label class="bk-label" for="{{ form.amount.id_for_label }}">Valor</label>
+                <div class="bk-input"><span class="bk-input__prefix">R$</span>{{ form.amount }}</div>
+                {% for error in form.amount.errors %}<p class="bk-error">{{ error }}</p>{% endfor %}
             </div>
-            <div class="mb-3">
-                <label class="form-label" for="{{ form.due_date.id_for_label }}">Data prevista para receber</label>
-                {{ form.due_date }}
-                {% if form.due_date.errors %}<div class="text-danger small">{{ form.due_date.errors|join:" " }}</div>{% endif %}
+            <div class="bk-field{% if form.due_date.errors %} bk-field--error{% endif %}">
+                <label class="bk-label" for="{{ form.due_date.id_for_label }}">Data prevista para receber</label>
+                <div class="bk-input">{{ form.due_date }}</div>
+                {% for error in form.due_date.errors %}<p class="bk-error">{{ error }}</p>{% endfor %}
             </div>
-            <button type="submit" class="btn btn-primary">Salvar</button>
-            <a href="{% url 'revenues:scheduled_list' %}" class="btn btn-link">Cancelar</a>
+            <div class="bk-actions">
+                <button type="submit" class="bk-btn bk-btn--primary">Salvar</button>
+                <a href="{% url 'revenues:scheduled_list' %}" class="bk-btn bk-btn--ghost">Cancelar</a>
+            </div>
         </form>
-    </div>
+    </section>
 </div>
 {% endblock %}

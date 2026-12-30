@@ -1,18 +1,18 @@
 /* Tela de Projeção — resumo, calendário de cartões e lista por semana no celular. */
 
 .proj {
-    --proj-positive: #146c43;
-    --proj-positive-bg: #eef9f2;
-    --proj-positive-border: #cdeedb;
-    --proj-negative: #b42318;
-    --proj-negative-bg: #fdf1f1;
-    --proj-negative-border: #f6c4c4;
-    --proj-warning: #8a6306;
-    --proj-warning-bg: #fff9ec;
-    --proj-warning-border: #f6e4b4;
-    --proj-text: #1b2434;
-    --proj-muted: #5d6c85;
-    --proj-border: #e5eaf2;
+    --proj-positive: var(--c-in);
+    --proj-positive-bg: var(--c-in-soft);
+    --proj-positive-border: #a7f3d0;
+    --proj-negative: var(--c-out);
+    --proj-negative-bg: var(--c-out-soft);
+    --proj-negative-border: #fecdd3;
+    --proj-warning: #92400e;
+    --proj-warning-bg: #fffbeb;
+    --proj-warning-border: #fde68a;
+    --proj-text: var(--c-ink);
+    --proj-muted: var(--c-muted);
+    --proj-border: var(--c-line);
 }
 
 /* --- Cabeçalho --------------------------------------------------------- */
@@ -26,8 +26,10 @@
 }
 .proj-title {
     margin: 0;
-    font-size: 1.6rem;
+    font-size: clamp(1.6rem, 1.2rem + 1.6vw, 2.1rem);
     font-weight: 700;
+    letter-spacing: -.025em;
+    line-height: 1.15;
     color: var(--proj-text);
 }
 .proj-subtitle {
@@ -121,8 +123,8 @@
     overflow: hidden;
 }
 .proj-meter::-webkit-progress-bar { background: #eef1f6; border-radius: 1rem; }
-.proj-meter::-webkit-progress-value { background: #0d6efd; border-radius: 1rem; }
-.proj-meter::-moz-progress-bar { background: #0d6efd; border-radius: 1rem; }
+.proj-meter::-webkit-progress-value { background: var(--c-brand); border-radius: 1rem; }
+.proj-meter::-moz-progress-bar { background: var(--c-brand); border-radius: 1rem; }
 
 /* --- Aviso -------------------------------------------------------------- */
 .proj-note {
@@ -159,8 +161,8 @@
     border-radius: 50%;
     flex-shrink: 0;
 }
-.proj-dot--full { background: #0d6efd; }
-.proj-dot--limited { background: linear-gradient(90deg, #0d6efd 50%, #fff 50%); border: 1px solid #0d6efd; }
+.proj-dot--full { background: var(--c-brand); }
+.proj-dot--limited { background: linear-gradient(90deg, var(--c-brand) 50%, #fff 50%); border: 1px solid var(--c-brand); }
 .proj-dot--none { border: 1px dashed #96a2b8; background: transparent; }
 
 /* --- Calendário --------------------------------------------------------- */
@@ -220,15 +222,15 @@
     box-shadow: 0 4px 14px rgba(24, 39, 65, .1);
 }
 .proj-day:focus-visible {
-    outline: 3px solid #0d6efd;
+    outline: 3px solid var(--c-brand);
     outline-offset: 2px;
 }
 .proj-day--positive { background: var(--proj-positive-bg); border-color: var(--proj-positive-border); }
 .proj-day--negative { background: var(--proj-negative-bg); border-color: var(--proj-negative-border); }
 .proj-day--neutral { background: #f7f9fc; }
-.proj-day--weekend:not(.proj-day--none) { box-shadow: inset 0 -3px 0 rgba(13, 110, 253, .12); }
+.proj-day--weekend:not(.proj-day--none) { box-shadow: inset 0 -3px 0 rgba(15, 118, 110, .12); }
 .proj-day--none { background: #fafbfd; border-style: dashed; color: #8793a8; }
-.proj-day--today { border-color: #0d6efd; box-shadow: 0 0 0 2px rgba(13, 110, 253, .25); }
+.proj-day--today { border-color: var(--c-brand); box-shadow: 0 0 0 2px rgba(15, 118, 110, .25); }
 
 .proj-day__top {
     display: flex;

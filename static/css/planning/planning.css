@@ -4,19 +4,19 @@
     --pl-radius-sm: .6rem;
     --pl-shadow: 0 2px 16px rgba(18, 38, 68, .08);
     --pl-shadow-sm: 0 1px 6px rgba(18, 38, 68, .06);
-    --pl-border: #e1e9f2;
-    --pl-bg-card: #fff;
-    --pl-bg-subtle: #f4f7fb;
-    --pl-green: #0a7c5e;
-    --pl-green-bg: #ecfdf8;
-    --pl-amber: #b35e00;
-    --pl-amber-bg: #fff9ec;
-    --pl-red: #c0392b;
-    --pl-red-bg: #fdf2f2;
-    --pl-blue: #0d6efd;
-    --pl-grey: #8294a8;
-    --pl-text: #1a2d44;
-    --pl-text-soft: #526376;
+    --pl-border: var(--c-line);
+    --pl-bg-card: var(--c-card);
+    --pl-bg-subtle: var(--c-bg);
+    --pl-green: var(--c-in);
+    --pl-green-bg: var(--c-in-soft);
+    --pl-amber: var(--c-warn);
+    --pl-amber-bg: #fffbeb;
+    --pl-red: var(--c-out);
+    --pl-red-bg: var(--c-out-soft);
+    --pl-blue: var(--c-brand);
+    --pl-grey: var(--c-muted);
+    --pl-text: var(--c-ink);
+    --pl-text-soft: var(--c-muted);
     --pl-tap: 44px;
     color: var(--pl-text);
 }
@@ -32,9 +32,11 @@
 }
 
 .pl-title {
-    font-size: 1.25rem;
+    font-size: clamp(1.6rem, 1.2rem + 1.6vw, 2.1rem);
     font-weight: 700;
-    margin: 0 0 .75rem;
+    letter-spacing: -.025em;
+    line-height: 1.15;
+    margin: 0 0 1rem;
 }
 
 /* Navegação de mês */
@@ -156,7 +158,7 @@
     margin-bottom: .9rem;
     padding: 1.3rem 1.3rem 1.1rem;
     border-radius: var(--pl-radius);
-    background: linear-gradient(135deg, #0d4f7c 0%, #0d6efd 100%);
+    background: linear-gradient(135deg, var(--c-brand-strong) 0%, var(--c-brand) 100%);
     color: #fff;
     box-shadow: var(--pl-shadow);
 }

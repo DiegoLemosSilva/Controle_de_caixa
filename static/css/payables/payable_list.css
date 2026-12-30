@@ -2,8 +2,8 @@
 
 /* --- Card único: resumo do mês --------------------------------------- */
 .payable-summary {
-    --summary-accent: #198754;
-    --summary-accent-soft: #19875418;
+    --summary-accent: var(--c-in);
+    --summary-accent-soft: rgba(4, 120, 87, .09);
     position: relative;
     margin-bottom: 1.5rem;
     padding: 1.4rem 1.5rem 1.25rem;
@@ -23,8 +23,8 @@
     background: linear-gradient(90deg, var(--summary-accent), transparent 85%);
 }
 .payable-summary--negative {
-    --summary-accent: #d92d20;
-    --summary-accent-soft: #d92d2018;
+    --summary-accent: var(--c-out);
+    --summary-accent-soft: rgba(190, 18, 60, .09);
 }
 
 .payable-summary-head {
@@ -115,8 +115,8 @@
     flex-shrink: 0;
 }
 .payable-summary-chip--revenue {
-    background: #19875420;
-    color: #198754;
+    background: var(--c-in)20;
+    color: var(--c-in);
 }
 .payable-summary-chip--expense {
     background: #f7901e24;
@@ -157,7 +157,7 @@
     border-radius: 50%;
 }
 .payable-summary-dot--paid {
-    background: #198754;
+    background: var(--c-in);
 }
 .payable-summary-dot--pending {
     background: #f0a500;
@@ -186,18 +186,18 @@
     border: 0;
     border-radius: 1rem;
     overflow: hidden;
-    accent-color: #198754;
+    accent-color: var(--c-in);
 }
 .payable-progress-track::-webkit-progress-bar {
     background: #e6ebf3;
     border-radius: 1rem;
 }
 .payable-progress-track::-webkit-progress-value {
-    background: linear-gradient(90deg, #34c27a, #198754);
+    background: linear-gradient(90deg, #34c27a, var(--c-in));
     border-radius: 1rem;
 }
 .payable-progress-track::-moz-progress-bar {
-    background: linear-gradient(90deg, #34c27a, #198754);
+    background: linear-gradient(90deg, #34c27a, var(--c-in));
     border-radius: 1rem;
 }
 
@@ -318,7 +318,7 @@
 
 .payable-icon-btn--pay {
     border-color: #bfe3cd;
-    color: #198754;
+    color: var(--c-in);
 }
 .payable-icon-btn--pay:hover,
 .payable-icon-btn--pay:focus {
@@ -355,7 +355,7 @@
 }
 .payable-series-badge:hover,
 .payable-series-badge:focus {
-    color: #0d6efd;
+    color: var(--c-brand);
 }
 
 /* --- Mobile: tabela em cartões ---------------------------------------- */

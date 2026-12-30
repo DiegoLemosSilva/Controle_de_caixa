@@ -1,61 +1,47 @@
 {% extends "base.html" %}
+{% load static %}
 
 {% block title %}Maquininhas - Controle de Caixa{% endblock %}
+{% block extra_head %}
+<link rel="stylesheet" href="{% static 'css/inventory/bulk.css' %}">
+<link rel="stylesheet" href="{% static 'css/people.css' %}">
+{% endblock %}
 
 {% block content %}
-<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
-    <h1 class="h3 mb-0">Maquininhas</h1>
-    <div class="d-flex gap-2">
-        <a href="{% url 'revenues:dashboard' %}" class="btn btn-outline-secondary btn-sm">Voltar às receitas</a>
-        <a href="{% url 'revenues:machine_create' %}" class="btn btn-primary btn-sm">Nova maquininha</a>
+<div class="bk">
+    <header class="bk-head">
+        <div>
+            <a href="{% url 'revenues:dashboard' %}" class="bk-crumb">← Receitas</a>
+            <h1 class="bk-title">Maquininhas</h1>
+            <p class="bk-subtitle">Taxas de débito e crédito (em %). A taxa da época fica gravada em cada receita; alterar aqui não muda lançamentos antigos.</p>
+        </div>
+        <a href="{% url 'revenues:machine_create' %}" class="bk-btn bk-btn--primary">Nova maquininha</a>
+    </header>
+
+    {% if machines %}
+    <div class="pe-grid">
+        {% for machine in machines %}
+        <article class="pe-card{% if not machine.is_active %} pe-card--off{% endif %}">
+            <div class="pe-card__top">
+                <span class="pe-avatar" aria-hidden="true">{{ machine.name|slice:":1"|upper }}</span>
+                <div class="pe-card__body">
+                    <p class="pe-card__name">{{ machine.name }}</p>
+                    <p class="pe-card__meta">Débito {{ machine.debit_rate|floatformat:2 }}% · Crédito {{ machine.credit_rate|floatformat:2 }}%</p>
+                </div>
+                {% if machine.is_active %}<span class="bk-badge bk-badge--on">Ativa</span>{% else %}<span class="bk-badge bk-badge--off">Inativa</span>{% endif %}
+            </div>
+            <div class="pe-card__foot">
+                <a href="{% url 'revenues:machine_update' machine.pk %}" class="bk-btn bk-btn--ghost pe-edit">Editar</a>
+                <form method="post" action="{% url 'revenues:machine_toggle_active' machine.pk %}">
+                    {% csrf_token %}
+                    <button type="submit" class="bk-btn bk-btn--ghost pe-edit">{% if machine.is_active %}Inativar{% else %}Ativar{% endif %}</button>
+                </form>
+            </div>
+        </article>
+        {% endfor %}
     </div>
-</div>
-
-<p class="text-muted small">
-    Cadastre cada maquininha com a taxa do débito e a do crédito (em %). Ao lançar uma receita no cartão,
-    a taxa da época é gravada no lançamento. Alterar a taxa aqui não muda receitas já lançadas.
-</p>
-
-<div class="table-responsive">
-    <table class="table table-striped align-middle">
-        <thead>
-            <tr>
-                <th>Nome</th>
-                <th class="text-end">Taxa débito</th>
-                <th class="text-end">Taxa crédito</th>
-                <th>Situação</th>
-                <th class="text-end">Ações</th>
-            </tr>
-        </thead>
-        <tbody>
-            {% for machine in machines %}
-            <tr>
-                <td>{{ machine.name }}</td>
-                <td class="text-end">{{ machine.debit_rate|floatformat:2 }}%</td>
-                <td class="text-end">{{ machine.credit_rate|floatformat:2 }}%</td>
-                <td>
-                    {% if machine.is_active %}
-                    <span class="badge bg-success">Ativa</span>
-                    {% else %}
-                    <span class="badge bg-secondary">Inativa</span>
-                    {% endif %}
-                </td>
-                <td class="text-end">
-                    <a href="{% url 'revenues:machine_update' machine.pk %}" class="btn btn-sm btn-outline-secondary">Editar</a>
-                    <form method="post" action="{% url 'revenues:machine_toggle_active' machine.pk %}" class="d-inline">
-                        {% csrf_token %}
-                        <button type="submit" class="btn btn-sm btn-outline-secondary">
-                            {% if machine.is_active %}Inativar{% else %}Ativar{% endif %}
-                        </button>
-                    </form>
-                </td>
-            </tr>
-            {% empty %}
-            <tr>
-                <td colspan="5" class="text-center text-muted">Nenhuma maquininha cadastrada.</td>
-            </tr>
-            {% endfor %}
-        </tbody>
-    </table>
+    {% else %}
+    <p class="bk-empty-line">Nenhuma maquininha cadastrada.</p>
+    {% endif %}
 </div>
 {% endblock %}

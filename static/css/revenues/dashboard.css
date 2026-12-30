@@ -50,7 +50,7 @@
    Cartão de resumo principal
    ===================================================== */
 .rv-summary {
-    background: linear-gradient(135deg, #0d4f7c 0%, #0d6efd 100%);
+    background: linear-gradient(135deg, var(--c-brand-strong) 0%, var(--c-brand) 100%);
     color: #fff;
     border-radius: var(--rv-radius);
     padding: 1.4rem 1.4rem 1.1rem;
@@ -225,14 +225,14 @@
 }
 .rv-method-btn:hover,
 .rv-method-btn:focus-visible {
-    border-color: #0d6efd;
-    background: #eef4ff;
+    border-color: var(--c-brand);
+    background: #f0fdfa;
     color: #0a4bba;
     outline: none;
 }
 .rv-method-btn--active {
-    border-color: #0d6efd;
-    background: #0d6efd;
+    border-color: var(--c-brand);
+    background: var(--c-brand);
     color: #fff;
 }
 #id_method { display: none; }
@@ -252,7 +252,7 @@
 .rv-more-options > summary {
     list-style: none;
     cursor: pointer;
-    color: #0d6efd;
+    color: var(--c-brand);
     font-size: .86rem;
     font-weight: 600;
     padding: .5rem 0;
@@ -293,13 +293,13 @@
 }
 .rv-filter-chip:hover,
 .rv-filter-chip:focus-visible {
-    border-color: #0d6efd;
-    color: #0d6efd;
+    border-color: var(--c-brand);
+    color: var(--c-brand);
     outline: none;
 }
 .rv-filter-chip--active {
-    background: #0d6efd;
-    border-color: #0d6efd;
+    background: var(--c-brand);
+    border-color: var(--c-brand);
     color: #fff;
 }
 
@@ -622,7 +622,7 @@
 }
 
 .revenue-dashboard :focus-visible {
-    outline: 3px solid #0d6efd;
+    outline: 3px solid var(--c-brand);
     outline-offset: 3px;
 }
 

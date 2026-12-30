@@ -1,16 +1,27 @@
 {% extends "base.html" %}
 {% load static l10n %}
 
-{% block title %}Receitas - Controle de Caixa{% endblock %}
+{% block title %}Receitas - APP Gestão Financeira e Estoque{% endblock %}
 
-{% block extra_head %}<link rel="stylesheet" href="{% static 'css/revenues/dashboard.css' %}?v=6">{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'css/inventory/bulk.css' %}"><link rel="stylesheet" href="{% static 'css/revenues/dashboard.css' %}?v=7">{% endblock %}
 
 {% block content %}
 <div class="revenue-dashboard">
 
 {# ——— Título ——— #}
-<div class="d-flex align-items-baseline justify-content-between mb-2">
-    <h1 class="h4 mb-0 fw-bold">Receitas</h1>
+<div class="bk">
+    <header class="bk-head">
+        <div>
+            <h1 class="bk-title">Receitas</h1>
+            <p class="bk-subtitle">Entradas do mês, por dia e forma de recebimento.</p>
+        </div>
+        {% if not is_operator %}
+        <div class="bk-head__actions">
+            <a href="{% url 'revenues:scheduled_list' %}" class="bk-btn bk-btn--ghost">A receber</a>
+            <a href="{% url 'revenues:machine_list' %}" class="bk-btn bk-btn--ghost">Maquininhas</a>
+        </div>
+        {% endif %}
+    </header>
 </div>
 
 {# ——— Navegação de mês ——— #}

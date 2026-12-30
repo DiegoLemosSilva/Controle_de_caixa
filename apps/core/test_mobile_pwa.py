@@ -63,7 +63,7 @@ class PWAAssetsTests(SimpleTestCase):
         manifest = json.loads(Path(finders.find('pwa/manifest.json')).read_text(encoding='utf-8'))
         self.assertEqual(manifest['start_url'], '/')
         for icon in manifest['icons']:
-            path = finders.find(icon['src'].removeprefix('/static/'))
+            path = finders.find(icon['src'].split('?')[0].removeprefix('/static/'))
             self.assertIsNotNone(path)
             data = Path(path).read_bytes()
             self.assertEqual(data[:8], b'\x89PNG\r\n\x1a\n')

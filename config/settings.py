@@ -209,6 +209,12 @@ LOGIN_REDIRECT_URL = 'revenues:dashboard'
 LOGOUT_REDIRECT_URL = 'login'
 
 
+# Mensagens: o Bootstrap estiliza "alert-danger", não "alert-error".
+from django.contrib.messages import constants as message_constants
+
+MESSAGE_TAGS = {message_constants.ERROR: 'danger'}
+
+
 # Segurança adicional para produção (controlada via variáveis de ambiente).
 # Em desenvolvimento (DEBUG=True) esses valores permanecem desabilitados.
 

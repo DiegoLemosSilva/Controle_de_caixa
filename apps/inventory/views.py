@@ -22,7 +22,6 @@ from .services import (
     DEFAULT_BULK_NAME,
     bulk_balances,
     register_bulk_adjustment,
-    register_bulk_entry,
     register_bulk_loss,
     register_bulk_purchase,
     stock_balances,
@@ -240,70 +239,6 @@ class BulkStockListView(BusinessRequiredMixin, View):
                 messages.success(request, 'Movimentação da Pinga registrada.')
                 return redirect('inventory:bulk_list')
         return self._render(request, form)
-
-
-class BulkStockToggleActiveView(BusinessRequiredMixin, View):
-    def post(self, request, pk):
-        bulk = get_object_or_404(BulkStock, pk=pk, business=self.business)
-        bulk.is_active = not bulk.is_active
-        bulk.save(update_fields=['is_active', 'updated_at'])
-        state = 'ativado' if bulk.is_active else 'inativado'
-        messages.success(request, f'Tanque "{bulk.name}" {state}.')
-        return redirect('inventory:bulk_list')
-
-
-class BulkMovementView(BusinessRequiredMixin, View):
-    """Histórico do tanque e registro de entrada, perda ou ajuste em litros."""
-
-    template_name = 'inventory/bulk_movement.html'
-
-    def _get_bulk(self, pk):
-        return get_object_or_404(BulkStock, pk=pk, business=self.business)
-
-    def _render(self, request, bulk, form):
-        movements = BulkMovement.objects.filter(
-            business=self.business, bulk_stock=bulk
-        ).select_related('created_by')[:100]
-        return render(request, self.template_name, {
-            'bulk': bulk,
-            'form': form,
-            'movements': movements,
-            'current_balance': bulk.balance,
-        })
-
-    def get(self, request, pk):
-        return self._render(request, self._get_bulk(pk), BulkMovementForm())
-
-    def post(self, request, pk):
-        bulk = self._get_bulk(pk)
-        form = BulkMovementForm(request.POST)
-        if form.is_valid():
-            data = form.cleaned_data
-            try:
-                if data['kind'] == 'entry':
-                    if bulk.name.casefold() != DEFAULT_BULK_NAME.casefold():
-                        raise ValidationError(
-                            'Novas entradas devem ser registradas no estoque bruto da Pinga.'
-                        )
-                    register_bulk_entry(
-                        self.business, request.user, bulk, data['liters'], data['reason'],
-                        purchase_amount=data['purchase_amount'],
-                        freight_amount=data['freight_amount'],
-                    )
-                elif data['kind'] == 'loss':
-                    register_bulk_loss(
-                        self.business, request.user, bulk, data['liters'], data['reason'],
-                    )
-                else:
-                    register_bulk_adjustment(
-                        self.business, request.user, bulk, data['liters'], data['reason'],
-                    )
-            except ValidationError as exc:
-                form.add_error(None, _error_message(exc))
-            else:
-                messages.success(request, 'Movimento do tanque registrado.')
-                return redirect('inventory:bulk_movement', pk=bulk.pk)
-        return self._render(request, bulk, form)
 
 
 class BottleView(BusinessRequiredMixin, View):

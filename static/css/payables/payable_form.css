@@ -19,16 +19,16 @@
 }
 
 .payable-mode-btn:hover {
-    border-color: #0d6efd;
+    border-color: var(--c-brand);
 }
 
 .payable-mode-btn--active {
-    background-color: #0d6efd;
-    border-color: #0d6efd;
+    background-color: var(--c-brand);
+    border-color: var(--c-brand);
     color: #fff;
 }
 
 .payable-mode-fields {
-    border-left: 3px solid #0d6efd;
+    border-left: 3px solid var(--c-brand);
     padding-left: 0.9rem;
 }

@@ -1,0 +1,26 @@
+<div class="sb-group">
+    <p class="sb-title">Operação</p>
+    <a class="sb-link{% if ns == 'sales' %} is-active{% endif %}" href="{% url 'sales:tab_list' %}" title="Comandas"{% if ns == 'sales' %} aria-current="page"{% endif %}><svg class="nv-icon" aria-hidden="true"><use href="#nv-tab"/></svg><span>Comandas</span></a>
+    <a class="sb-link{% if ns == 'revenues' %} is-active{% endif %}" href="{% url 'revenues:dashboard' %}" title="Receitas"{% if ns == 'revenues' %} aria-current="page"{% endif %}><svg class="nv-icon" aria-hidden="true"><use href="#nv-receipt"/></svg><span>Receitas</span></a>
+    {% if is_operator %}
+    <a class="sb-link{% if page == 'bottle' %} is-active{% endif %}" href="{% url 'inventory:bottle' %}" title="Engarrafar"{% if page == 'bottle' %} aria-current="page"{% endif %}><svg class="nv-icon" aria-hidden="true"><use href="#nv-stock"/></svg><span>Engarrafar</span></a>
+    {% endif %}
+</div>
+{% if not is_operator %}
+<div class="sb-group">
+    <p class="sb-title">Pessoas</p>
+    <a class="sb-link{% if ns == 'receivables' %} is-active{% endif %}" href="{% url 'receivables:fiado_list' %}" title="Fiados"{% if ns == 'receivables' %} aria-current="page"{% endif %}><svg class="nv-icon" aria-hidden="true"><use href="#nv-fiado"/></svg><span>Fiados</span></a>
+    <a class="sb-link{% if ns == 'customers' %} is-active{% endif %}" href="{% url 'customers:customer_list' %}" title="Clientes"{% if ns == 'customers' %} aria-current="page"{% endif %}><svg class="nv-icon" aria-hidden="true"><use href="#nv-users"/></svg><span>Clientes</span></a>
+</div>
+<div class="sb-group">
+    <p class="sb-title">Estoque</p>
+    <a class="sb-link{% if page == 'bulk_list' %} is-active{% endif %}" href="{% url 'inventory:bulk_list' %}" title="Estoque bruto"{% if page == 'bulk_list' %} aria-current="page"{% endif %}><svg class="nv-icon" aria-hidden="true"><use href="#nv-stock"/></svg><span>Estoque</span></a>
+    <a class="sb-link{% if ns == 'inventory' and page != 'bulk_list' %} is-active{% endif %}" href="{% url 'inventory:product_list' %}" title="Produtos"{% if ns == 'inventory' and page != 'bulk_list' %} aria-current="page"{% endif %}><svg class="nv-icon" aria-hidden="true"><use href="#nv-box"/></svg><span>Produtos</span></a>
+</div>
+<div class="sb-group">
+    <p class="sb-title">Finanças</p>
+    <a class="sb-link{% if ns == 'payables' %} is-active{% endif %}" href="{% url 'payables:payable_list' %}" title="Contas a pagar"{% if ns == 'payables' %} aria-current="page"{% endif %}><svg class="nv-icon" aria-hidden="true"><use href="#nv-bills"/></svg><span>Contas a pagar</span></a>
+    <a class="sb-link{% if ns == 'planning' %} is-active{% endif %}" href="{% url 'planning:plan_dashboard' %}" title="Planejamento"{% if ns == 'planning' %} aria-current="page"{% endif %}><svg class="nv-icon" aria-hidden="true"><use href="#nv-plan"/></svg><span>Planejamento</span></a>
+    <a class="sb-link{% if ns == 'projection' %} is-active{% endif %}" href="{% url 'projection:projection' %}" title="Projeção"{% if ns == 'projection' %} aria-current="page"{% endif %}><svg class="nv-icon" aria-hidden="true"><use href="#nv-chart"/></svg><span>Projeção</span></a>
+</div>
+{% endif %}

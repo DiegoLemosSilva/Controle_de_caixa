@@ -3,11 +3,11 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-    <title>{% block title %}Controle de Caixa{% endblock %}</title>
+    <title>{% block title %}APP Gestão Financeira e Estoque{% endblock %}</title>
 
     <link rel="manifest" href="{% static 'pwa/manifest.json' %}">
-    <meta name="theme-color" content="#0f766e">
-    <link rel="apple-touch-icon" href="{% static 'icons/icon-180.png' %}">
+    <meta name="theme-color" content="#0b1220">
+    <link rel="apple-touch-icon" href="{% static 'icons/icon-180.png' %}?v=2">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-title" content="Caixa">
 
@@ -15,120 +15,84 @@
         href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
         rel="stylesheet"
     >
+    <link rel="stylesheet" href="{% static 'css/tokens.css' %}">
     <link rel="stylesheet" href="{% static 'css/app.css' %}">
     <link rel="stylesheet" href="{% static 'css/nav.css' %}">
+    {% if user.is_authenticated %}<script src="{% static 'js/sidebar.js' %}"></script>{% endif %}
     {% block extra_head %}{% endblock %}
 </head>
-<body class="d-flex flex-column h-100">
+<body>
     {% if user.is_authenticated %}
     {% with ns=request.resolver_match.namespace page=request.resolver_match.url_name %}
-    <svg class="nv-sprite" aria-hidden="true" focusable="false">
-        <symbol id="nv-receipt" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
-        <symbol id="nv-tab" viewBox="0 0 24 24"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6"/></symbol>
-        <symbol id="nv-fiado" viewBox="0 0 24 24"><path d="M4 7h16v12H4zM4 7l2-3h12l2 3M9 13h6"/></symbol>
-        <symbol id="nv-users" viewBox="0 0 24 24"><path d="M16 20v-2a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v2M9.5 10a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM21 20v-2a4 4 0 0 0-3-3.9M16 3.1a3.5 3.5 0 0 1 0 6.8"/></symbol>
-        <symbol id="nv-stock" viewBox="0 0 24 24"><path d="M10 2h4M10.5 2v4L8 9.5V20a2 2 0 0 0 2 2h4a2 2 0 0 0 2-2V9.5L13.5 6V2M8 14h8"/></symbol>
-        <symbol id="nv-box" viewBox="0 0 24 24"><path d="M21 8l-9-5-9 5v8l9 5 9-5zM3 8l9 5 9-5M12 13v8"/></symbol>
-        <symbol id="nv-bills" viewBox="0 0 24 24"><path d="M3 6h18v12H3zM3 10h18M7 15h3"/></symbol>
-        <symbol id="nv-plan" viewBox="0 0 24 24"><path d="M3 4h18v17H3zM3 9h18M8 2v4M16 2v4"/></symbol>
-        <symbol id="nv-chart" viewBox="0 0 24 24"><path d="M3 20h18M6 16V10M11 16V6M16 16v-4M21 16V8"/></symbol>
-        <symbol id="nv-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
-        <symbol id="nv-out" viewBox="0 0 24 24"><path d="M9 21H5V3h4M16 17l5-5-5-5M21 12H9"/></symbol>
-    </svg>
+    {% include "components/nav_sprite.html" %}
 
-    <header class="nv-top">
-        <div class="nv-desktop">
-            <a class="nv-brand" href="{% url 'revenues:dashboard' %}"><img src="{% static 'icons/icon-192.png' %}" alt="" width="34" height="34">Controle de Caixa</a>
-            <ul class="nv-links" aria-label="Menu principal">
-                <li><a class="nv-link{% if ns == 'revenues' %} is-active{% endif %}" href="{% url 'revenues:dashboard' %}">Receitas</a></li>
-                <li><a class="nv-link{% if ns == 'sales' %} is-active{% endif %}" href="{% url 'sales:tab_list' %}">Comandas</a></li>
-                {% if is_operator %}
-                <li><a class="nv-link{% if page == 'bottle' %} is-active{% endif %}" href="{% url 'inventory:bottle' %}">Engarrafar</a></li>
-                {% else %}
-                <li><a class="nv-link{% if ns == 'receivables' %} is-active{% endif %}" href="{% url 'receivables:fiado_list' %}">Fiados</a></li>
-                <li><a class="nv-link{% if ns == 'customers' %} is-active{% endif %}" href="{% url 'customers:customer_list' %}">Clientes</a></li>
-                <li class="dropdown">
-                    <button class="nv-link dropdown-toggle{% if ns == 'inventory' or ns == 'payables' or ns == 'planning' or ns == 'projection' %} is-active{% endif %}" type="button" data-bs-toggle="dropdown" aria-expanded="false">Mais</button>
-                    <ul class="dropdown-menu nv-menu">
-                        <li><a class="dropdown-item{% if page == 'bulk_list' %} is-active{% endif %}" href="{% url 'inventory:bulk_list' %}"><svg class="nv-icon" aria-hidden="true"><use href="#nv-stock"/></svg>Estoque</a></li>
-                        <li><a class="dropdown-item{% if ns == 'inventory' and page != 'bulk_list' %} is-active{% endif %}" href="{% url 'inventory:product_list' %}"><svg class="nv-icon" aria-hidden="true"><use href="#nv-box"/></svg>Produtos</a></li>
-                        <li><a class="dropdown-item{% if ns == 'payables' %} is-active{% endif %}" href="{% url 'payables:payable_list' %}"><svg class="nv-icon" aria-hidden="true"><use href="#nv-bills"/></svg>Contas a pagar</a></li>
-                        <li><a class="dropdown-item{% if ns == 'planning' %} is-active{% endif %}" href="{% url 'planning:plan_dashboard' %}"><svg class="nv-icon" aria-hidden="true"><use href="#nv-plan"/></svg>Planejamento</a></li>
-                        <li><a class="dropdown-item{% if ns == 'projection' %} is-active{% endif %}" href="{% url 'projection:projection' %}"><svg class="nv-icon" aria-hidden="true"><use href="#nv-chart"/></svg>Projeção</a></li>
-                    </ul>
-                </li>
-                {% endif %}
-            </ul>
-            <div class="nv-end">
-                {% if active_business %}<span class="nv-business">{{ active_business.name }}</span>{% endif %}
-                <form method="post" action="{% url 'logout' %}">
-                    {% csrf_token %}
-                    <button class="nv-logout" type="submit"><svg class="nv-icon" aria-hidden="true"><use href="#nv-out"/></svg>Sair</button>
-                </form>
-            </div>
+    <aside class="sb sb-desktop" aria-label="Menu principal">
+        <div class="sb-head">
+            <a class="sb-brand" href="{% url 'revenues:dashboard' %}"><img src="{% static 'icons/icon-192.png' %}" alt="" width="36" height="36"><span>Gestão APP</span></a>
+            <button class="sb-toggle" type="button" data-sidebar-toggle aria-label="Recolher ou expandir o menu"><svg class="nv-icon" aria-hidden="true"><use href="#nv-chevron"/></svg></button>
         </div>
-        <div class="nv-compact">
-            <a class="nv-brand" href="{% url 'revenues:dashboard' %}"><img src="{% static 'icons/icon-192.png' %}" alt="" width="34" height="34">Caixa</a>
-            {% if active_business %}<span class="nv-business">{{ active_business.name }}</span>{% endif %}
+        <nav class="sb-scroll">{% include "components/sidebar_links.html" %}</nav>
+        <div class="sb-foot">
+            {% if active_business %}<p class="sb-business">{{ active_business.name }}</p>{% endif %}
+            <form method="post" action="{% url 'logout' %}">
+                {% csrf_token %}
+                <button class="sb-logout" type="submit" title="Sair"><svg class="nv-icon" aria-hidden="true"><use href="#nv-out"/></svg><span>Sair</span></button>
+            </form>
         </div>
-    </header>
+    </aside>
 
-    <nav class="nv-tabbar" aria-label="Atalhos principais">
-        <a class="nv-tab{% if ns == 'revenues' %} is-active{% endif %}" href="{% url 'revenues:dashboard' %}"><svg class="nv-icon" aria-hidden="true"><use href="#nv-receipt"/></svg>Receitas</a>
-        <a class="nv-tab{% if ns == 'sales' %} is-active{% endif %}" href="{% url 'sales:tab_list' %}"><svg class="nv-icon" aria-hidden="true"><use href="#nv-tab"/></svg>Comandas</a>
-        {% if not is_operator %}
-        <a class="nv-tab{% if ns == 'receivables' %} is-active{% endif %}" href="{% url 'receivables:fiado_list' %}"><svg class="nv-icon" aria-hidden="true"><use href="#nv-fiado"/></svg>Fiados</a>
-        <a class="nv-tab{% if ns == 'payables' %} is-active{% endif %}" href="{% url 'payables:payable_list' %}"><svg class="nv-icon" aria-hidden="true"><use href="#nv-bills"/></svg>Contas</a>
-        {% endif %}
-        <button class="nv-tab" type="button" data-bs-toggle="offcanvas" data-bs-target="#mobileMenu" aria-controls="mobileMenu"><svg class="nv-icon" aria-hidden="true"><use href="#nv-menu"/></svg>Menu</button>
-    </nav>
-    <div class="offcanvas offcanvas-bottom nv-sheet" tabindex="-1" id="mobileMenu" aria-labelledby="mobileMenuTitle">
-        <div class="offcanvas-header">
-            <div>
-                <h2 class="nv-sheet__title" id="mobileMenuTitle">Menu</h2>
-                {% if active_business %}<p class="nv-sheet__business">{{ active_business.name }}</p>{% endif %}
-            </div>
+    <div class="offcanvas offcanvas-start sb sb-drawer" tabindex="-1" id="mobileMenu" aria-labelledby="mobileMenuTitle">
+        <div class="sb-head">
+            <span class="sb-brand" id="mobileMenuTitle"><img src="{% static 'icons/icon-192.png' %}" alt="" width="36" height="36"><span>Gestão APP</span></span>
             <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Fechar menu"></button>
         </div>
-        <div class="offcanvas-body">
-            <div class="nv-sheet__grid">
-                <a class="nv-sheet__item{% if ns == 'revenues' %} is-active{% endif %}" href="{% url 'revenues:dashboard' %}"><svg class="nv-icon" aria-hidden="true"><use href="#nv-receipt"/></svg>Receitas</a>
-                <a class="nv-sheet__item{% if ns == 'sales' %} is-active{% endif %}" href="{% url 'sales:tab_list' %}"><svg class="nv-icon" aria-hidden="true"><use href="#nv-tab"/></svg>Comandas</a>
-                {% if is_operator %}
-                <a class="nv-sheet__item{% if page == 'bottle' %} is-active{% endif %}" href="{% url 'inventory:bottle' %}"><svg class="nv-icon" aria-hidden="true"><use href="#nv-stock"/></svg>Engarrafar</a>
-                {% else %}
-                <a class="nv-sheet__item{% if ns == 'receivables' %} is-active{% endif %}" href="{% url 'receivables:fiado_list' %}"><svg class="nv-icon" aria-hidden="true"><use href="#nv-fiado"/></svg>Fiados</a>
-                <a class="nv-sheet__item{% if ns == 'customers' %} is-active{% endif %}" href="{% url 'customers:customer_list' %}"><svg class="nv-icon" aria-hidden="true"><use href="#nv-users"/></svg>Clientes</a>
-                <a class="nv-sheet__item{% if page == 'bulk_list' %} is-active{% endif %}" href="{% url 'inventory:bulk_list' %}"><svg class="nv-icon" aria-hidden="true"><use href="#nv-stock"/></svg>Estoque</a>
-                <a class="nv-sheet__item{% if ns == 'inventory' and page != 'bulk_list' %} is-active{% endif %}" href="{% url 'inventory:product_list' %}"><svg class="nv-icon" aria-hidden="true"><use href="#nv-box"/></svg>Produtos</a>
-                <a class="nv-sheet__item{% if ns == 'payables' %} is-active{% endif %}" href="{% url 'payables:payable_list' %}"><svg class="nv-icon" aria-hidden="true"><use href="#nv-bills"/></svg>Contas a pagar</a>
-                <a class="nv-sheet__item{% if ns == 'planning' %} is-active{% endif %}" href="{% url 'planning:plan_dashboard' %}"><svg class="nv-icon" aria-hidden="true"><use href="#nv-plan"/></svg>Planejamento</a>
-                <a class="nv-sheet__item{% if ns == 'projection' %} is-active{% endif %}" href="{% url 'projection:projection' %}"><svg class="nv-icon" aria-hidden="true"><use href="#nv-chart"/></svg>Projeção</a>
-                {% endif %}
-            </div>
-            <form method="post" action="{% url 'logout' %}" class="nv-sheet__logout">
+        <nav class="sb-scroll">{% include "components/sidebar_links.html" %}</nav>
+        <div class="sb-foot">
+            {% if active_business %}<p class="sb-business">{{ active_business.name }}</p>{% endif %}
+            <form method="post" action="{% url 'logout' %}">
                 {% csrf_token %}
-                <button class="nv-logout" type="submit"><svg class="nv-icon" aria-hidden="true"><use href="#nv-out"/></svg>Sair</button>
+                <button class="sb-logout" type="submit"><svg class="nv-icon" aria-hidden="true"><use href="#nv-out"/></svg><span>Sair</span></button>
             </form>
         </div>
     </div>
     {% endwith %}
     {% endif %}
 
-    <main class="flex-grow-1 container py-4">
-        {% if messages %}
-            {% for message in messages %}
-                <div class="alert alert-{{ message.tags|default:'info' }}" role="alert">
-                    {{ message }}
-                </div>
-            {% endfor %}
+    <div class="app-main{% if user.is_authenticated %} has-sb{% endif %}">
+        {% if user.is_authenticated %}
+        <header class="nv-compact">
+            <a class="sb-brand" href="{% url 'revenues:dashboard' %}"><img src="{% static 'icons/icon-192.png' %}" alt="" width="36" height="36"><span>Caixa</span></a>
+            {% if active_business %}<span class="nv-business">{{ active_business.name }}</span>{% endif %}
+        </header>
         {% endif %}
-        {% block content %}{% endblock %}
-    </main>
 
-    <footer class="bg-light text-center text-muted py-3 mt-auto">
-        <small>Controle de Caixa &mdash; MVP de controle financeiro empresarial.</small>
-    </footer>
+        <main class="container py-4">
+            {% if messages %}
+                {% for message in messages %}
+                    <div class="alert alert-{{ message.tags|default:'info' }}" role="alert">
+                        {{ message }}
+                    </div>
+                {% endfor %}
+            {% endif %}
+            {% block content %}{% endblock %}
+        </main>
+
+
+    </div>
+
+    {% if user.is_authenticated %}
+    {% with ns=request.resolver_match.namespace %}
+    <nav class="nv-tabbar" aria-label="Atalhos principais">
+        <a class="nv-tab{% if ns == 'sales' %} is-active{% endif %}" href="{% url 'sales:tab_list' %}"><svg class="nv-icon" aria-hidden="true"><use href="#nv-tab"/></svg>Comandas</a>
+        <a class="nv-tab{% if ns == 'revenues' %} is-active{% endif %}" href="{% url 'revenues:dashboard' %}"><svg class="nv-icon" aria-hidden="true"><use href="#nv-receipt"/></svg>Receitas</a>
+        {% if not is_operator %}
+        <a class="nv-tab{% if ns == 'receivables' %} is-active{% endif %}" href="{% url 'receivables:fiado_list' %}"><svg class="nv-icon" aria-hidden="true"><use href="#nv-fiado"/></svg>Fiados</a>
+        <a class="nv-tab{% if ns == 'payables' %} is-active{% endif %}" href="{% url 'payables:payable_list' %}"><svg class="nv-icon" aria-hidden="true"><use href="#nv-bills"/></svg>Contas</a>
+        {% endif %}
+        <button class="nv-tab" type="button" data-bs-toggle="offcanvas" data-bs-target="#mobileMenu" aria-controls="mobileMenu"><svg class="nv-icon" aria-hidden="true"><use href="#nv-menu"/></svg>Menu</button>
+    </nav>
+    {% endwith %}
+    {% endif %}
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
     {% if user.is_authenticated %}

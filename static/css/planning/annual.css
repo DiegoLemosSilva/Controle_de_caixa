@@ -22,18 +22,18 @@
 }
 
 .planning-view:hover {
-    border-color: #198754;
+    border-color: var(--c-in);
     background: #f6faf8;
 }
 
 .planning-view--active {
-    border-color: #198754;
+    border-color: var(--c-in);
     background: #eaf6ef;
-    box-shadow: inset 0 0 0 1px #198754;
+    box-shadow: inset 0 0 0 1px var(--c-in);
 }
 
 .planning-view:focus-visible {
-    outline: 3px solid #0d6efd;
+    outline: 3px solid var(--c-brand);
     outline-offset: 3px;
 }
 
@@ -107,8 +107,8 @@
 }
 
 .annual-month--selected {
-    border-color: #198754;
-    box-shadow: 0 0 0 1px #198754;
+    border-color: var(--c-in);
+    box-shadow: 0 0 0 1px var(--c-in);
 }
 
 .annual-month__header {
@@ -132,7 +132,7 @@
 }
 
 .annual-month__header a:focus-visible {
-    outline: 3px solid #0d6efd;
+    outline: 3px solid var(--c-brand);
     outline-offset: 3px;
     border-radius: .15rem;
 }
@@ -318,7 +318,7 @@
 
 .annual-chart__scroll:focus-visible,
 .annual-chart__table-scroll:focus-visible {
-    outline: 3px solid #0d6efd;
+    outline: 3px solid var(--c-brand);
     outline-offset: 2px;
 }
 

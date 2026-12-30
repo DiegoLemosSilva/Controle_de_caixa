@@ -1,15 +1,41 @@
 {% extends "base.html" %}
+{% load static %}
 
-{% block title %}{{ payable.description }} - Controle de Caixa{% endblock %}
+{% block title %}{{ payable.description }} - APP Gestão Financeira e Estoque{% endblock %}
+{% block extra_head %}
+<link rel="stylesheet" href="{% static 'css/inventory/bulk.css' %}">
+{% endblock %}
 
 {% block content %}
-<h1 class="h3 mb-4">{{ payable.description }}</h1>
-<p class="text-muted">
-    Fornecedor: {{ payable.supplier_name|default:"-" }} &middot;
-    Data prevista para pagamento: {{ payable.due_date|date:"d/m/Y" }} &middot;
-    Valor: R$ {{ payable.original_amount|floatformat:2 }} &middot;
-    Situação: <strong>{% if payable.status == 'paid' %}Paga{% elif payable.status == 'cancelled' %}Cancelada{% else %}Não paga{% endif %}</strong>
-</p>
+<div class="bk">
+    <header class="bk-head">
+        <div>
+            <a href="{% url 'payables:payable_list' %}" class="bk-crumb">← Contas a pagar</a>
+            <h1 class="bk-title">{{ payable.description }}</h1>
+            <p class="bk-subtitle">
+                {% if payable.status == 'paid' %}<span class="bk-badge bk-badge--on">Paga</span>
+                {% elif payable.status == 'cancelled' %}<span class="bk-badge bk-badge--off">Cancelada</span>
+                {% else %}<span class="bk-badge bk-badge--neg">Não paga</span>{% endif %}
+            </p>
+        </div>
+        <a href="{% url 'payables:payable_update' payable.pk %}" class="bk-btn bk-btn--ghost">Editar</a>
+    </header>
 
-<a href="{% url 'payables:payable_list' %}" class="btn btn-link mt-3">Voltar</a>
+    <section class="bk-card">
+        <dl class="bk-kpis">
+            <div class="bk-kpi">
+                <dt>Valor</dt>
+                <dd class="bk-kpi__value">R$ {{ payable.original_amount|floatformat:2 }}</dd>
+            </div>
+            <div class="bk-kpi">
+                <dt>Data prevista para pagamento</dt>
+                <dd class="bk-kpi__value">{{ payable.due_date|date:"d/m/Y" }}</dd>
+            </div>
+            <div class="bk-kpi">
+                <dt>Fornecedor</dt>
+                <dd class="bk-kpi__value">{{ payable.supplier_name|default:"-" }}</dd>
+            </div>
+        </dl>
+    </section>
+</div>
 {% endblock %}

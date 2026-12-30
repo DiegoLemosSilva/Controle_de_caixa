@@ -4,17 +4,25 @@
 {% block title %}{% if object %}Editar conta a pagar{% else %}Nova conta a pagar{% endif %} - Controle de Caixa{% endblock %}
 
 {% block extra_head %}
+<link rel="stylesheet" href="{% static 'css/inventory/bulk.css' %}">
+<link rel="stylesheet" href="{% static 'css/people.css' %}">
 <link rel="stylesheet" href="{% static 'css/payables/payable_form.css' %}">
 {% endblock %}
 
 {% block content %}
-<h1 class="h3 mb-4">{% if object %}Editar conta a pagar{% else %}Nova conta a pagar{% endif %}</h1>
-<div class="row">
-    <div class="col-12 col-md-7">
+<div class="bk">
+    <header class="bk-head">
+        <div>
+            <a href="{% url 'payables:payable_list' %}" class="bk-crumb">← Contas a pagar</a>
+            <h1 class="bk-title">{% if object %}Editar conta a pagar{% else %}Nova conta a pagar{% endif %}</h1>
+        </div>
+    </header>
+
+    <section class="bk-card pe-form">
         {% if object and object.series %}
-        <div class="alert alert-info">
+        <div class="bk-alert" role="status">
             Esta conta faz parte de uma série {{ object.series.get_kind_display|lower }}.
-            <a href="{% url 'payables:payable_series_detail' object.series.pk %}">Ver série completa</a>.
+            <a class="bk-link" href="{% url 'payables:payable_series_detail' object.series.pk %}">Ver série completa</a>.
             Alterações aqui afetam apenas esta ocorrência.
         </div>
         {% endif %}
@@ -22,36 +30,38 @@
         {% if object %}
         <form method="post" novalidate>
             {% csrf_token %}
-            <div class="mb-3">
-                <label class="form-label">Descrição</label>
-                {{ form.description }}
+            <div class="bk-field">
+                <label class="bk-label">Descrição</label>
+                <div class="bk-input">{{ form.description }}</div>
             </div>
-            <div class="mb-3">
-                <label class="form-label">Fornecedor (opcional)</label>
-                {{ form.supplier_name }}
+            <div class="bk-field">
+                <label class="bk-label">Fornecedor <span class="bk-opt">opcional</span></label>
+                <div class="bk-input">{{ form.supplier_name }}</div>
             </div>
-            <div class="mb-3">
-                <label class="form-label">Valor</label>
-                {{ form.original_amount }}
-                {% if form.original_amount.errors %}<div class="text-danger small">{{ form.original_amount.errors|join:" " }}</div>{% endif %}
+            <div class="bk-field{% if form.original_amount.errors %} bk-field--error{% endif %}">
+                <label class="bk-label">Valor</label>
+                <div class="bk-input"><span class="bk-input__prefix">R$</span>{{ form.original_amount }}</div>
+                {% for error in form.original_amount.errors %}<p class="bk-error">{{ error }}</p>{% endfor %}
                 {% if object.status == 'paid' %}
-                <div class="form-text">Esta conta está paga: o novo valor também altera o total de gastos.</div>
+                <p class="bk-hint">Esta conta está paga: o novo valor também altera o total de gastos.</p>
                 {% endif %}
             </div>
-            <div class="mb-3">
-                <label class="form-label">Data prevista para pagamento</label>
-                {{ form.due_date }}
+            <div class="bk-field">
+                <label class="bk-label">Data prevista para pagamento</label>
+                <div class="bk-input">{{ form.due_date }}</div>
             </div>
-            <button type="submit" class="btn btn-primary">Salvar</button>
-            <a href="{% url 'payables:payable_list' %}" class="btn btn-link">Cancelar</a>
+            <div class="bk-actions">
+                <button type="submit" class="bk-btn bk-btn--primary">Salvar</button>
+                <a href="{% url 'payables:payable_list' %}" class="bk-btn bk-btn--ghost">Cancelar</a>
+            </div>
         </form>
         {% else %}
         <form method="post" novalidate id="payable-create-form">
             {% csrf_token %}
             {{ form.mode }}
 
-            <div class="mb-3">
-                <label class="form-label d-block">Tipo de conta</label>
+            <div class="bk-field">
+                <label class="bk-label d-block">Tipo de conta</label>
                 <div class="payable-mode-selector" role="group" aria-label="Tipo de conta">
                     <button type="button" class="payable-mode-btn" data-mode-option="single">
                         <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="7" y1="10" x2="17" y2="10"/></svg>
@@ -70,53 +80,55 @@
                         Parcelada
                     </button>
                 </div>
-                <p class="form-text">
+                <p class="bk-hint">
                     Fixa/Semanal: o sistema gera automaticamente as próximas ocorrências.
                     Parcelada: o valor informado se repete em cada parcela (ex.: R$ 100,00
                     em 6x gera 6 parcelas de R$ 100,00, todas criadas de uma vez).
                 </p>
             </div>
 
-            <div class="mb-3">
-                <label class="form-label">Descrição</label>
-                {{ form.description }}
+            <div class="bk-field">
+                <label class="bk-label">Descrição</label>
+                <div class="bk-input">{{ form.description }}</div>
             </div>
-            <div class="mb-3">
-                <label class="form-label">Fornecedor (opcional)</label>
-                {{ form.supplier_name }}
+            <div class="bk-field">
+                <label class="bk-label">Fornecedor <span class="bk-opt">opcional</span></label>
+                <div class="bk-input">{{ form.supplier_name }}</div>
             </div>
-            <div class="mb-3">
-                <label class="form-label" id="amount-label">Valor</label>
-                {{ form.amount }}
+            <div class="bk-field">
+                <label class="bk-label" id="amount-label">Valor</label>
+                <div class="bk-input"><span class="bk-input__prefix">R$</span>{{ form.amount }}</div>
             </div>
-            <div class="mb-3">
-                <label class="form-label" id="due-date-label">Data prevista para pagamento</label>
-                {{ form.due_date }}
-            </div>
-
-            <div id="fields-fixed" hidden class="mb-3 payable-mode-fields">
-                <label class="form-label">Repetir todo dia do mês</label>
-                {{ form.day_of_month }}
-                {% if form.day_of_month.errors %}<div class="text-danger small">{{ form.day_of_month.errors|join:" " }}</div>{% endif %}
+            <div class="bk-field">
+                <label class="bk-label" id="due-date-label">Data prevista para pagamento</label>
+                <div class="bk-input">{{ form.due_date }}</div>
             </div>
 
-            <div id="fields-weekly" hidden class="mb-3 payable-mode-fields">
-                <label class="form-label">Repetir toda(o)</label>
-                {{ form.weekday }}
-                {% if form.weekday.errors %}<div class="text-danger small">{{ form.weekday.errors|join:" " }}</div>{% endif %}
+            <div id="fields-fixed" hidden class="bk-field payable-mode-fields">
+                <label class="bk-label">Repetir todo dia do mês</label>
+                <div class="bk-input">{{ form.day_of_month }}</div>
+                {% for error in form.day_of_month.errors %}<p class="bk-error">{{ error }}</p>{% endfor %}
             </div>
 
-            <div id="fields-installment" hidden class="mb-3 payable-mode-fields">
-                <label class="form-label">Número de parcelas</label>
-                {{ form.total_installments }}
-                {% if form.total_installments.errors %}<div class="text-danger small">{{ form.total_installments.errors|join:" " }}</div>{% endif %}
+            <div id="fields-weekly" hidden class="bk-field payable-mode-fields">
+                <label class="bk-label">Repetir toda(o)</label>
+                <div class="bk-input">{{ form.weekday }}</div>
+                {% for error in form.weekday.errors %}<p class="bk-error">{{ error }}</p>{% endfor %}
             </div>
 
-            <button type="submit" class="btn btn-primary">Salvar</button>
-            <a href="{% url 'payables:payable_list' %}" class="btn btn-link">Cancelar</a>
+            <div id="fields-installment" hidden class="bk-field payable-mode-fields">
+                <label class="bk-label">Número de parcelas</label>
+                <div class="bk-input">{{ form.total_installments }}</div>
+                {% for error in form.total_installments.errors %}<p class="bk-error">{{ error }}</p>{% endfor %}
+            </div>
+
+            <div class="bk-actions">
+                <button type="submit" class="bk-btn bk-btn--primary">Salvar</button>
+                <a href="{% url 'payables:payable_list' %}" class="bk-btn bk-btn--ghost">Cancelar</a>
+            </div>
         </form>
         <script src="{% static 'js/payables/payable_form.js' %}"></script>
         {% endif %}
-    </div>
+    </section>
 </div>
 {% endblock %}

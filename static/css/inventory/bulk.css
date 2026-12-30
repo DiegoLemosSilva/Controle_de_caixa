@@ -1,21 +1,21 @@
 /* Estoque bruto (Pinga) — estilos isolados desta página (prefixo bk-) */
 .bk {
-    --bk-ink: #0f172a;
-    --bk-text: #334155;
-    --bk-muted: #64748b;
-    --bk-line: #e2e8f0;
-    --bk-bg: #f8fafc;
-    --bk-card: #ffffff;
-    --bk-brand: #0f766e;
-    --bk-brand-strong: #115e59;
-    --bk-brand-soft: #ccfbf1;
-    --bk-amber: #d97706;
-    --bk-in: #047857;
-    --bk-in-soft: #d1fae5;
-    --bk-out: #be123c;
-    --bk-out-soft: #ffe4e6;
-    --bk-radius: 16px;
-    --bk-shadow: 0 1px 2px rgba(15, 23, 42, .05), 0 6px 20px rgba(15, 23, 42, .05);
+    --bk-ink: var(--c-ink);
+    --bk-text: var(--c-text);
+    --bk-muted: var(--c-muted);
+    --bk-line: var(--c-line);
+    --bk-bg: var(--c-bg);
+    --bk-card: var(--c-card);
+    --bk-brand: var(--c-brand);
+    --bk-brand-strong: var(--c-brand-strong);
+    --bk-brand-soft: var(--c-brand-soft);
+    --bk-amber: var(--c-warn);
+    --bk-in: var(--c-in);
+    --bk-in-soft: var(--c-in-soft);
+    --bk-out: var(--c-out);
+    --bk-out-soft: var(--c-out-soft);
+    --bk-radius: var(--radius);
+    --bk-shadow: var(--shadow);
     max-width: 1160px;
     margin: 0 auto;
     color: var(--bk-text);
@@ -155,6 +155,13 @@
 /* Engarrafar */
 .bk-btn--ghost { background: #fff; color: var(--bk-ink); border: 1px solid var(--bk-line); }
 .bk-btn--ghost:hover { background: var(--bk-bg); color: var(--bk-ink); }
+.bk-btn--danger { background: #fff; color: var(--bk-out); border: 1px solid #fecdd3; }
+.bk-btn--danger:hover { background: var(--bk-out-soft); color: var(--bk-out); }
+.bk-btn--success { background: var(--bk-in); color: #fff; }
+.bk-btn--success:hover { background: #065f46; color: #fff; }
+.bk-field .bk-choice + .bk-choice { margin-top: .5rem; }
+.bk-link { font-size: .85rem; font-weight: 600; color: var(--bk-brand-strong); text-decoration: none; }
+.bk-link:hover { text-decoration: underline; }
 .bk-tanks { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1rem; margin-bottom: 1.5rem; }
 .bk-tank { display: flex; align-items: center; gap: .9rem; padding: 1rem 1.15rem; background: var(--bk-card); border: 1px solid var(--bk-line); border-radius: var(--bk-radius); box-shadow: var(--bk-shadow); }
 .bk-tank__icon { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 12px; background: var(--bk-brand-soft); color: var(--bk-brand-strong); font-size: 1.3rem; }

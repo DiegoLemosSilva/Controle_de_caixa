@@ -12,8 +12,6 @@ urlpatterns = [
     path('<int:pk>/estoque/', views.StockMovementView.as_view(), name='stock_movement'),
     path('movimentos/<int:pk>/desfazer/', views.StockMovementUndoView.as_view(), name='stock_movement_undo'),
     path('tanques/', views.BulkStockListView.as_view(), name='bulk_list'),
-    path('tanques/<int:pk>/alternar/', views.BulkStockToggleActiveView.as_view(), name='bulk_toggle_active'),
-    path('tanques/<int:pk>/movimentos/', views.BulkMovementView.as_view(), name='bulk_movement'),
     path('engarrafar/', views.BottleView.as_view(), name='bottle'),
     path('engarrafar/<int:pk>/desfazer/', views.BottlingUndoView.as_view(), name='bottling_undo'),
 ]

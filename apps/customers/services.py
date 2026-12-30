@@ -32,19 +32,6 @@ def credit_balances(business):
     return balances
 
 
-def credit_warning_data(business, customers):
-    """Dados para aviso nos formulários, sem modificar registros financeiros."""
-    balances = credit_balances(business)
-    return {
-        str(customer.pk): {
-            'limit': str(customer.credit_limit),
-            'projected': str(projected_credit(customer, balances)),
-        }
-        for customer in customers
-        if customer.business_id == business.pk and customer.credit_limit is not None
-    }
-
-
 def projected_credit(customer, balances, additional=Decimal('0.00')):
     """Exposição informativa: dívida atual de fiado + valor adicional."""
     values = balances.get(customer.pk, {})

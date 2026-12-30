@@ -10,7 +10,7 @@ from apps.customers.models import Customer
 from apps.revenues.models import Revenue
 
 from .models import Receivable
-from .services import create_receivable, register_customer_payment, register_payment
+from .services import create_receivable, register_customer_payment
 
 User = get_user_model()
 
@@ -44,35 +44,32 @@ class ReceivablePaymentTests(TestCase):
             create_receivable(self.business, foreign, Decimal('10.00'), timezone.localdate())
 
     def test_partial_payment_reduces_balance(self):
-        register_payment(self.receivable, self.user, Decimal('15.00'), 'dinheiro', timezone.now())
+        register_customer_payment(
+            self.customer, self.user, Decimal('15.00'), 'dinheiro', timezone.now()
+        )
         self.receivable.refresh_from_db()
         self.assertEqual(self.receivable.balance, Decimal('25.00'))
         self.assertEqual(self.receivable.status, Receivable.STATUS_OPEN)
 
     def test_full_payment_marks_receivable_as_paid(self):
-        register_payment(self.receivable, self.user, Decimal('40.00'), 'pix', timezone.now())
+        register_customer_payment(
+            self.customer, self.user, Decimal('40.00'), 'pix', timezone.now()
+        )
         self.receivable.refresh_from_db()
         self.assertEqual(self.receivable.balance, Decimal('0.00'))
         self.assertEqual(self.receivable.status, Receivable.STATUS_PAID)
 
-    def test_payment_above_balance_is_rejected(self):
-        with self.assertRaises(ValidationError):
-            register_payment(
-                self.receivable, self.user, Decimal('100.00'), 'dinheiro', timezone.now()
-            )
-
-    def test_payment_rechecks_status_of_stale_object(self):
+    def test_payment_ignores_cancelled_receivable(self):
         Receivable.objects.filter(pk=self.receivable.pk).update(status=Receivable.STATUS_CANCELLED)
 
         with self.assertRaises(ValidationError):
-            register_payment(
-                self.receivable, self.user, Decimal('10.00'), 'dinheiro', timezone.now()
+            register_customer_payment(
+                self.customer, self.user, Decimal('10.00'), 'dinheiro', timezone.now()
             )
 
         self.assertFalse(self.receivable.payments.exists())
 
     def test_payment_does_not_create_revenue(self):
-        register_payment(self.receivable, self.user, Decimal('10.00'), 'dinheiro', timezone.now())
         register_customer_payment(
             self.customer, self.user, Decimal('5.00'), 'pix', timezone.now()
         )

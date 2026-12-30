@@ -1,39 +1,51 @@
 {% extends "base.html" %}
+{% load static %}
 
 {% block title %}Maquininha - Controle de Caixa{% endblock %}
+{% block extra_head %}
+<link rel="stylesheet" href="{% static 'css/inventory/bulk.css' %}">
+<link rel="stylesheet" href="{% static 'css/people.css' %}">
+{% endblock %}
 
 {% block content %}
-<h1 class="h3 mb-4">{% if object %}Editar maquininha{% else %}Nova maquininha{% endif %}</h1>
-
-<form method="post" class="col-12 col-md-6 px-0">
-    {% csrf_token %}
-    {% if form.non_field_errors %}
-    <div class="alert alert-danger">{{ form.non_field_errors }}</div>
-    {% endif %}
-
-    <div class="mb-3">
-        <label class="form-label" for="{{ form.name.id_for_label }}">{{ form.name.label }}</label>
-        {{ form.name }}
-        {% for error in form.name.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
-    </div>
-    <div class="row">
-        <div class="col-6 mb-3">
-            <label class="form-label" for="{{ form.debit_rate.id_for_label }}">{{ form.debit_rate.label }}</label>
-            {{ form.debit_rate }}
-            {% for error in form.debit_rate.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+<div class="bk">
+    <header class="bk-head">
+        <div>
+            <a href="{% url 'revenues:machine_list' %}" class="bk-crumb">← Maquininhas</a>
+            <h1 class="bk-title">{% if object %}Editar maquininha{% else %}Nova maquininha{% endif %}</h1>
+            <p class="bk-subtitle">Informe as taxas de débito e crédito em porcentagem.</p>
         </div>
-        <div class="col-6 mb-3">
-            <label class="form-label" for="{{ form.credit_rate.id_for_label }}">{{ form.credit_rate.label }}</label>
-            {{ form.credit_rate }}
-            {% for error in form.credit_rate.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
-        </div>
-    </div>
-    <div class="form-check mb-3">
-        {{ form.is_active }}
-        <label class="form-check-label" for="{{ form.is_active.id_for_label }}">{{ form.is_active.label }}</label>
-    </div>
+    </header>
 
-    <button type="submit" class="btn btn-primary">Salvar</button>
-    <a href="{% url 'revenues:machine_list' %}" class="btn btn-link">Cancelar</a>
-</form>
+    <section class="bk-card pe-form">
+        <form method="post" novalidate>
+            {% csrf_token %}
+            {% if form.non_field_errors %}<div class="bk-alert" role="alert">{{ form.non_field_errors }}</div>{% endif %}
+
+            <div class="bk-field{% if form.name.errors %} bk-field--error{% endif %}">
+                <label class="bk-label" for="{{ form.name.id_for_label }}">{{ form.name.label }}</label>
+                <div class="bk-input">{{ form.name }}</div>
+                {% for error in form.name.errors %}<p class="bk-error">{{ error }}</p>{% endfor %}
+            </div>
+            <div class="bk-row">
+                <div class="bk-field{% if form.debit_rate.errors %} bk-field--error{% endif %}">
+                    <label class="bk-label" for="{{ form.debit_rate.id_for_label }}">{{ form.debit_rate.label }}</label>
+                    <div class="bk-input">{{ form.debit_rate }}<span class="bk-input__unit">%</span></div>
+                    {% for error in form.debit_rate.errors %}<p class="bk-error">{{ error }}</p>{% endfor %}
+                </div>
+                <div class="bk-field{% if form.credit_rate.errors %} bk-field--error{% endif %}">
+                    <label class="bk-label" for="{{ form.credit_rate.id_for_label }}">{{ form.credit_rate.label }}</label>
+                    <div class="bk-input">{{ form.credit_rate }}<span class="bk-input__unit">%</span></div>
+                    {% for error in form.credit_rate.errors %}<p class="bk-error">{{ error }}</p>{% endfor %}
+                </div>
+            </div>
+            <label class="pe-check">{{ form.is_active }} {{ form.is_active.label }}</label>
+
+            <div class="bk-actions">
+                <button type="submit" class="bk-btn bk-btn--primary">Salvar</button>
+                <a href="{% url 'revenues:machine_list' %}" class="bk-btn bk-btn--ghost">Cancelar</a>
+            </div>
+        </form>
+    </section>
+</div>
 {% endblock %}

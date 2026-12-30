@@ -2,26 +2,36 @@ html, body {
     height: 100%;
 }
 
-.table-balance-positive {
-    color: #dc3545;
-    font-weight: 600;
+/* Mensagens do Django (alertas) no padrão da marca */
+.alert {
+    border-width: 1px;
+    border-radius: var(--radius-sm);
+    font-size: .92rem;
+    font-weight: 500;
 }
 
-.card-indicator .card-body {
-    padding: 1rem;
+.alert-success {
+    background: var(--c-in-soft);
+    border-color: #a7f3d0;
+    color: var(--c-in);
 }
 
-/*
- * Autocomplete de produtos (static/js/product-search.js).
- * A lista de resultados usa classes nativas do Bootstrap
- * (list-group, position-absolute, shadow-sm), mantendo o visual
- * consistente com o resto do sistema. Aqui só ajustamos o
- * arredondamento do topo, já que fica colado embaixo do campo de texto.
- */
-.product-search-results {
-    top: 100%;
-    border-top-left-radius: 0;
-    border-top-right-radius: 0;
+.alert-danger {
+    background: var(--c-out-soft);
+    border-color: #fecdd3;
+    color: var(--c-out);
+}
+
+.alert-warning {
+    background: #fffbeb;
+    border-color: #fde68a;
+    color: #92400e;
+}
+
+.alert-info {
+    background: var(--c-brand-soft);
+    border-color: #99f6e4;
+    color: var(--c-brand-strong);
 }
 
 @media (max-width: 767.98px) {
@@ -32,54 +42,6 @@ html, body {
 
     .btn {
         min-height: 44px;
-    }
-
-    .comanda-quick-actions {
-        display: flex;
-        flex-wrap: wrap;
-        gap: .5rem;
-        margin-bottom: 1.25rem;
-    }
-
-    .comanda-quick-actions .btn {
-        flex: 1 1 45%;
-    }
-
-    .comanda-mobile-table,
-    .comanda-mobile-table tbody,
-    .comanda-mobile-table tbody tr,
-    .comanda-mobile-table tbody td {
-        display: block;
-        width: 100%;
-    }
-
-    .comanda-mobile-table thead {
-        display: none;
-    }
-
-    .comanda-mobile-table tbody tr {
-        border: 1px solid #dce3ed;
-        border-radius: .75rem;
-        padding: .75rem;
-        margin-bottom: .75rem;
-        background: #fff;
-    }
-
-    .comanda-mobile-table tbody td {
-        border: 0;
-        padding: .25rem 0 !important;
-        text-align: left !important;
-        overflow-wrap: anywhere;
-    }
-
-    .comanda-mobile-table td[data-label]::before {
-        content: attr(data-label) ": ";
-        color: #52657d;
-        font-weight: 600;
-    }
-
-    .comanda-mobile-table tfoot th {
-        white-space: normal;
     }
 
     .modal-dialog {

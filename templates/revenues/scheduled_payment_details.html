@@ -1,30 +1,43 @@
 {% extends "base.html" %}
+{% load static %}
 
-{% block title %}Informar pagamento - Controle de Caixa{% endblock %}
+{% block title %}Informar pagamento - APP Gestão Financeira e Estoque{% endblock %}
+{% block extra_head %}
+<link rel="stylesheet" href="{% static 'css/inventory/bulk.css' %}">
+<link rel="stylesheet" href="{% static 'css/people.css' %}">
+{% endblock %}
 
 {% block content %}
-<div class="row justify-content-center">
-    <div class="col-12 col-md-7 col-lg-5">
-        <h1 class="h3 mb-3">Informar forma de pagamento</h1>
-        <p>{{ scheduled.description }} · {{ scheduled.due_date|date:"d/m/Y" }} · R$ {{ scheduled.expected_amount|floatformat:2 }}</p>
-        <p class="text-muted">Este lançamento permanecerá pendente. Confirme o recebimento junto com as demais receitas do dia.</p>
-        <form method="post">
+<div class="bk">
+    <header class="bk-head">
+        <div>
+            <a href="{% url 'revenues:dashboard' %}?year={{ scheduled.due_date.year }}&month={{ scheduled.due_date.month }}" class="bk-crumb">← Receitas</a>
+            <h1 class="bk-title">Informar forma de pagamento</h1>
+            <p class="bk-subtitle"><strong>{{ scheduled.description }}</strong> · {{ scheduled.due_date|date:"d/m/Y" }} · R$ {{ scheduled.expected_amount|floatformat:2 }}</p>
+        </div>
+    </header>
+
+    <section class="bk-card pe-form">
+        <p class="bk-muted bk-lead">Este lançamento permanecerá pendente. Confirme o recebimento junto com as demais receitas do dia.</p>
+        <form method="post" novalidate>
             {% csrf_token %}
-            {{ form.non_field_errors }}
-            <div class="mb-3">
-                <label class="form-label" for="{{ form.method.id_for_label }}">{{ form.method.label }}</label>
-                {{ form.method }}
-                {{ form.method.errors }}
+            {% if form.non_field_errors %}<div class="bk-alert" role="alert">{{ form.non_field_errors|join:" " }}</div>{% endif %}
+            <div class="bk-field{% if form.method.errors %} bk-field--error{% endif %}">
+                <label class="bk-label" for="{{ form.method.id_for_label }}">{{ form.method.label }}</label>
+                <div class="bk-input">{{ form.method }}</div>
+                {% for error in form.method.errors %}<p class="bk-error">{{ error }}</p>{% endfor %}
             </div>
-            <div class="mb-3">
-                <label class="form-label" for="{{ form.machine.id_for_label }}">{{ form.machine.label }}</label>
-                {{ form.machine }}
-                {{ form.machine.errors }}
-                <div class="form-text">Obrigatória para cartão; deixe em branco para Pix ou dinheiro.</div>
+            <div class="bk-field{% if form.machine.errors %} bk-field--error{% endif %}">
+                <label class="bk-label" for="{{ form.machine.id_for_label }}">{{ form.machine.label }}</label>
+                <div class="bk-input">{{ form.machine }}</div>
+                {% for error in form.machine.errors %}<p class="bk-error">{{ error }}</p>{% endfor %}
+                <p class="bk-hint">Obrigatória para cartão; deixe em branco para Pix ou dinheiro.</p>
             </div>
-            <button class="btn btn-primary" type="submit">Salvar forma de pagamento</button>
-            <a class="btn btn-link" href="{% url 'revenues:dashboard' %}?year={{ scheduled.due_date.year }}&month={{ scheduled.due_date.month }}">Voltar</a>
+            <div class="bk-actions">
+                <button class="bk-btn bk-btn--primary" type="submit">Salvar forma de pagamento</button>
+                <a class="bk-btn bk-btn--ghost" href="{% url 'revenues:dashboard' %}?year={{ scheduled.due_date.year }}&month={{ scheduled.due_date.month }}">Voltar</a>
+            </div>
         </form>
-    </div>
+    </section>
 </div>
 {% endblock %}

@@ -146,8 +146,7 @@ class BulkPurchaseCostTests(BulkBaseTestCase):
     def test_cost_is_saved_via_view_and_shown_in_history(self):
         client = Client()
         client.login(username='gerente', password='senha12345')
-        pinga = BulkStock.objects.create(business=self.business, name='Pinga')
-        url = reverse('inventory:bulk_movement', args=[pinga.pk])
+        url = reverse('inventory:bulk_list')
         response = client.post(url, {
             'kind': 'entry', 'liters': '2000',
             'purchase_amount': '8000.00', 'freight_amount': '400.00',
@@ -194,12 +193,14 @@ class BulkPurchaseCostTests(BulkBaseTestCase):
     def test_view_rejects_cost_on_loss(self):
         client = Client()
         client.login(username='gerente', password='senha12345')
-        url = reverse('inventory:bulk_movement', args=[self.tank.pk])
+        url = reverse('inventory:bulk_list')
+        client.post(url, {'kind': 'entry', 'liters': '100'})
         response = client.post(url, {
             'kind': 'loss', 'liters': '10', 'purchase_amount': '5.00',
         })
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(bulk_balance(self.tank), Decimal('5000'))
+        pinga = BulkStock.objects.get(business=self.business, name='Pinga')
+        self.assertEqual(bulk_balance(pinga), Decimal('100'))
 
     def test_database_rejects_negative_amounts(self):
         with self.assertRaises(IntegrityError), transaction.atomic():
@@ -411,18 +412,12 @@ class BulkViewTests(BulkBaseTestCase):
         self.assertEqual(response.status_code, 404)
 
     def test_tank_views_isolated_between_businesses(self):
-        for name in ('inventory:bulk_movement', 'inventory:bulk_toggle_active'):
-            url = reverse(name, args=[self.other_tank.pk])
-            self.assertEqual(self.client.post(url, {'kind': 'entry', 'liters': '5'}).status_code, 404)
+        self.client.post(reverse('inventory:bulk_list'), {'kind': 'entry', 'liters': '5'})
         self.assertEqual(bulk_balance(self.other_tank), Decimal('0'))
         response = self.client.get(reverse('inventory:bulk_list'))
         self.assertNotContains(response, 'Registros anteriores de estoque bruto')
         self.assertNotContains(response, 'Cachaça')
         self.assertEqual(bulk_balance(self.tank), Decimal('5000'))
-        self.assertEqual(
-            self.client.get(reverse('inventory:bulk_movement', args=[self.tank.pk])).status_code,
-            200,
-        )
 
     def test_purchase_via_view_always_goes_to_pinga(self):
         response = self.client.post(reverse('inventory:bulk_list'), {
@@ -485,21 +480,6 @@ class BulkViewTests(BulkBaseTestCase):
         self.assertEqual(bulk_balance(pinga), Decimal('60'))
         response = self.client.get(url)
         self.assertEqual(len(response.context['movements']), 3)
-
-    def test_legacy_purchase_is_rejected(self):
-        url = reverse('inventory:bulk_movement', args=[self.tank.pk])
-        response = self.client.post(url, {'kind': 'entry', 'liters': '100'})
-        self.assertEqual(response.status_code, 200)
-        self.assertEqual(bulk_balance(self.tank), Decimal('5000'))
-        self.assertContains(response, 'Novas entradas devem ser registradas')
-
-    def test_losses_via_movement_view(self):
-        tank = register_bulk_purchase(self.business, self.user, 'Vodka', Decimal('100')).bulk_stock
-        url = reverse('inventory:bulk_movement', args=[tank.pk])
-        self.client.post(url, {'kind': 'loss', 'liters': '30', 'reason': 'Vazamento'})
-        self.assertEqual(bulk_balance(tank), Decimal('70'))
-        self.client.post(url, {'kind': 'loss', 'liters': '500'})
-        self.assertEqual(bulk_balance(tank), Decimal('70'))
 
     def test_bulk_page_shows_bottled_liters_in_stock(self):
         response = self.client.get(reverse('inventory:bulk_list'))
@@ -600,7 +580,7 @@ class BulkOperatorTests(BulkBaseTestCase):
         bottling = bottle(self.business, self.user, self.bottle2, 2)
         self.assertEqual(self.client.get(reverse('inventory:bulk_list')).status_code, 403)
         self.assertEqual(self.client.post(
-            reverse('inventory:bulk_movement', args=[self.tank.pk]),
+            reverse('inventory:bulk_list'),
             {'kind': 'entry', 'liters': '10'},
         ).status_code, 403)
         self.assertEqual(self.client.post(
@@ -612,7 +592,7 @@ class BulkOperatorTests(BulkBaseTestCase):
 
     def test_operator_menu_keeps_bottle_and_hides_stock(self):
         response = self.client.get(reverse('inventory:bottle'))
-        self.assertContains(response, f'href="{reverse("inventory:bottle")}">Engarrafar</a>')
+        self.assertContains(response, f'href="{reverse("inventory:bottle")}" title="Engarrafar"')
         self.assertNotContains(response, f'href="{reverse("inventory:bulk_list")}"')
 
     def test_operator_does_not_see_undo_button(self):

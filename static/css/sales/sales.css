@@ -1,6 +1,4 @@
 /* Comandas — complemento do sistema visual bk- (inventory/bulk.css) */
-.bk-link { font-size: .85rem; font-weight: 600; color: var(--bk-brand-strong); text-decoration: none; }
-.bk-link:hover { text-decoration: underline; }
 
 .sl-section { margin: 1.75rem 0 .75rem; font-size: 1.05rem; font-weight: 650; color: var(--bk-ink); }
 .sl-open { margin-bottom: 1.5rem; }
@@ -45,10 +43,6 @@
 .sl-pay:first-child { border-top: 0; }
 .sl-pay__meta { color: var(--bk-muted); font-size: .78rem; }
 .sl-danger { margin-top: .5rem; }
-.bk-btn--danger { background: #fff; color: var(--bk-out); border: 1px solid #fecdd3; }
-.bk-btn--danger:hover { background: var(--bk-out-soft); color: var(--bk-out); }
-.bk-btn--success { background: var(--bk-in); color: #fff; }
-.bk-btn--success:hover { background: #065f46; color: #fff; }
 
 @media (max-width: 991.98px) {
     .sl-layout { grid-template-columns: 1fr; }

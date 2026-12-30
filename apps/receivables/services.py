@@ -96,34 +96,3 @@ def register_customer_payment(customer, user, amount, method, paid_at):
             remaining -= portion
 
         return payments
-
-
-def register_payment(receivable, user, amount, method, paid_at):
-    """Registra o pagamento (parcial ou total) de um fiado em aberto."""
-    amount = _positive_amount(amount)
-
-    with transaction.atomic():
-        receivable = Receivable.objects.select_for_update().get(
-            pk=receivable.pk, business=receivable.business
-        )
-        if receivable.status == Receivable.STATUS_CANCELLED:
-            raise ValidationError('Não é possível receber um fiado cancelado.')
-
-        if amount > receivable.balance:
-            raise ValidationError(
-                'O valor do pagamento não pode ser maior que o saldo devido pelo cliente.'
-            )
-
-        payment = ReceivablePayment.objects.create(
-            receivable=receivable,
-            amount=amount,
-            method=method,
-            paid_at=paid_at,
-            received_by=user,
-        )
-
-        if receivable.balance <= 0:
-            receivable.status = Receivable.STATUS_PAID
-            receivable.save(update_fields=['status', 'updated_at'])
-
-        return payment

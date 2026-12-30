@@ -1,39 +1,37 @@
 {% extends "base.html" %}
+{% load static %}
 
-{% block title %}Entrar - Controle de Caixa{% endblock %}
+{% block title %}Entrar - APP Gestão Financeira e Estoque{% endblock %}
+{% block extra_head %}
+<link rel="stylesheet" href="{% static 'css/auth.css' %}">
+{% endblock %}
 
 {% block content %}
-<div class="row justify-content-center">
-    <div class="col-12 col-md-5">
-        <h1 class="h4 mb-4 text-center">Controle de Caixa</h1>
-        <div class="card">
-            <div class="card-body">
-                <form method="post" novalidate>
-                    {% csrf_token %}
-                    {% if form.errors %}
-                        <div class="alert alert-danger">
-                            Usuário ou senha inválidos.
-                        </div>
-                    {% endif %}
-                    <div class="mb-3">
-                        <label class="form-label" for="id_username">Usuário</label>
-                        <input
-                            type="text" name="username" id="id_username"
-                            class="form-control" required autofocus
-                        >
-                    </div>
-                    <div class="mb-3">
-                        <label class="form-label" for="id_password">Senha</label>
-                        <input
-                            type="password" name="password" id="id_password"
-                            class="form-control" required
-                        >
-                    </div>
-                    <input type="hidden" name="next" value="{{ next }}">
-                    <button type="submit" class="btn btn-primary w-100">Entrar</button>
-                </form>
+<div class="au">
+    <section class="au-card" aria-labelledby="au-title">
+        <div class="au-brand">
+            <img src="{% static 'icons/icon-192.png' %}" alt="" width="64" height="64">
+            <div>
+                <h1 class="au-title" id="au-title">APP Gestão Financeira e Estoque</h1>
+                <p class="au-subtitle">Entre para acessar o sistema</p>
             </div>
         </div>
-    </div>
+        <form method="post" novalidate>
+            {% csrf_token %}
+            {% if form.errors %}
+            <div class="au-alert" role="alert">Usuário ou senha inválidos.</div>
+            {% endif %}
+            <div class="au-field">
+                <label class="au-label" for="id_username">Usuário</label>
+                <input type="text" name="username" id="id_username" class="form-control" autocomplete="username" required autofocus>
+            </div>
+            <div class="au-field">
+                <label class="au-label" for="id_password">Senha</label>
+                <input type="password" name="password" id="id_password" class="form-control" autocomplete="current-password" required>
+            </div>
+            <input type="hidden" name="next" value="{{ next }}">
+            <button type="submit" class="btn btn-primary au-submit">Entrar</button>
+        </form>
+    </section>
 </div>
 {% endblock %}
