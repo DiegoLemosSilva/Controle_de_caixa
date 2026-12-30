@@ -14,7 +14,8 @@ class FrontendAssetsTests(SimpleTestCase):
             "revenues/revenue_list.html": ["js/revenues/revenue_form.js"],
             "revenues/machine_list.html": [],
             "revenues/machine_form.html": [],
-            "customers/customer_list.html": ["js/customers/customer_list.js"],
+            "customers/customer_list.html": [],
+            "receivables/fiado_list.html": [],
             "planning/plan_dashboard.html": ["js/planning/plan_dashboard.js"],
             "projection/projection.html": [],
         }

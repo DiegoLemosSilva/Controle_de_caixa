@@ -68,6 +68,8 @@ Estrutura de referência:
         receivables/
         payables/
         revenues/
+        inventory/
+        sales/
         planning/
         projection/
 
@@ -123,9 +125,11 @@ O sistema deve permitir evolução futura para múltiplos usuários por empresa,
 ## 7. Receitas e maquininhas
 
 **Atualização de decisão (substitui as antigas regras de Vendas, Comandas, Caixa e Produtos):**
-por decisão do usuário, o sistema deixou de ter vendas, comandas, cadastro de
-produtos e o módulo Caixa (abertura, conferência e fechamento). No lugar,
-existe o módulo **Receitas** (`apps/revenues`).
+por decisão do usuário, o sistema deixou de ter o módulo Caixa (abertura,
+conferência e fechamento). No lugar, existe o módulo **Receitas**
+(`apps/revenues`). Posteriormente, por nova decisão do usuário, voltaram
+produtos/estoque (`apps/inventory`) e comandas (`apps/sales`), conforme a
+seção 8; toda venda é registrada como Receita.
 
 **Receita** pode ser registrada como recebida ou a receber. Somente receitas
 recebidas e não canceladas representam dinheiro que entrou. Cada lançamento
@@ -156,12 +160,102 @@ Regras obrigatórias:
 - O grupo "Operador" pode lançar receitas, mas não cancelá-las nem gerenciar
   maquininhas.
 
-## 8. Vendas, comandas e produtos (removidos)
+## 8. Produtos, estoque e comandas
 
-Vendas, comandas e o cadastro de produtos foram removidos do sistema por
-decisão do usuário. Não reintroduzir sem autorização explícita.
+**Decisão do usuário (reintrodução autorizada):** o sistema passa a ter
+controle de estoque (`apps/inventory`) e vendas por comandas (`apps/sales`).
+Descontos e taxa de serviço NÃO fazem parte desta versão.
+
+Regras obrigatórias:
+
+- A venda é apenas a origem detalhada da Receita. O dinheiro continua sendo
+  contado somente em `Revenue`. Cada pagamento de uma comanda fechada gera uma
+  Receita por `create_revenue` (maquininha, taxa e arredondamento já existentes).
+- **Decisão do usuário:** toda comanda pertence a um **cliente cadastrado**
+  (ativo e da mesma empresa); não é possível abrir comanda sem cliente. O
+  cliente é escolhido digitando/pesquisando o nome em uma caixa de texto e o
+  vínculo é validado no backend (`open_tab`). Não há campo de observação
+  na abertura. Comandas antigas sem cliente continuam consultáveis.
+- A comanda pode ser paga com mais de uma forma de pagamento; a soma dos
+  pagamentos deve ser igual ao total da comanda.
+- Todo produto controla estoque. O estoque é o saldo dos movimentos
+  (`StockMovement`, nunca editados nem apagados). Entradas, ajustes, perdas,
+  saídas por venda e estornos são movimentos.
+- **Decisão do usuário:** a tela de movimentações do produto não tem
+  formulário de registro manual (o estoque entra por Engarrafar). Entradas,
+  perdas e ajustes manuais existentes podem ser
+  **desfeitos** nessa tela, apenas pelo dono. O
+  desfazer cria um movimento de estorno (`kind='undo'`, sinal oposto) ligado ao
+  original por `reverses`, em transação, sem apagar nem editar nada. Cada
+  movimento só pode ser desfeito uma vez, e estornos, vendas e engarrafamentos
+  não são desfeitos por essa via (usam a comanda ou o desfazer do
+  engarrafamento).
+- A baixa do estoque ocorre quando o item é lançado na comanda aberta.
+  Remover item ou cancelar a comanda gera movimento de estorno. Estoque
+  insuficiente apenas gera aviso (estoque negativo é permitido).
+- Preço, nome e custo do produto são copiados para o item no momento do
+  lançamento; alterar o produto nunca altera vendas antigas.
+- Fiado continua apenas como controle (seção 9): a comanda não cria fiado
+  nem o paga.
+- Receitas originadas de comanda não podem ser editadas nem canceladas pela
+  tela de Receitas; a correção é o cancelamento da comanda, que cancela as
+  receitas e estorna o estoque.
+- O grupo "Operador" pode abrir comandas, lançar e remover itens e fechar a
+  comanda. Cancelar comandas, gerenciar produtos e ajustar estoque são
+  permitidos apenas ao dono.
+- O estoque inicial é cadastrado manualmente (sem importação por planilha).
+
+### Tanque (estoque a granel) e engarrafamento
+
+**Decisão do usuário:** além do estoque de venda, existe o estoque a granel
+("tanque"), sempre em **litros** e apenas para líquidos.
+
+- O tanque (`BulkStock`) tem saldo calculado por movimentos imutáveis
+  (`BulkMovement`): entrada, perda, ajuste, engarrafamento e estorno de
+  engarrafamento. Nunca é vendido direto nem aparece nas comandas.
+- **Decisão do usuário:** todo produto é Pinga engarrafada. O cadastro de
+  produto tem apenas **nome**, **volume de 1 unidade** (mL ou L, convertido e
+  gravado em litros, obrigatório) e **preço de venda**. O backend liga o
+  produto à Pinga da empresa (criando-a se não existir), fixa a unidade "un" e
+  nunca aceita tanque, unidade ou empresa vindos do navegador. Não há estoque
+  mínimo nem alerta de estoque baixo. Não existem produtos comuns.
+- Produtos e tanques que não sejam a Pinga foram removidos por decisão do
+  usuário, pelo comando `remover_produtos_nao_pinga` (simula por padrão; só
+  apaga com `--confirmar`, em uma transação, sem tocar nas Receitas).
+- **Engarrafar** (`Bottling`) é atômico: abate `unidades × volume` litros do
+  tanque e soma as unidades ao estoque de venda. Se o tanque não tem litros
+  suficientes, a operação é **bloqueada** (diferente da venda, que só avisa).
+- Perda no engarrafamento não é registrada na operação: usa-se a perda do
+  tanque, separada.
+- Desfazer o engarrafamento gera movimentos de estorno (litros voltam ao
+  tanque, unidades saem do estoque de venda), sem apagar nada, e só é permitido
+  ao dono e se o estoque de venda ainda cobrir as unidades (não vendidas).
+- A venda em comanda baixa somente o estoque de venda, nunca o tanque.
+- Não há cadastro prévio de tanque nem escolha do líquido: a **entrada de
+  mercadoria** informa apenas os litros, o valor pago e o frete, e vai sempre
+  para o líquido **"Pinga"** (nome fixo no backend, nunca vindo do navegador).
+  A Pinga é criada automaticamente na primeira entrada e as seguintes somam
+  ao saldo dela. A tela de estoque bruto reúne saldo, registro de movimentos e
+  histórico; saldos e produtos de registros antigos de outros líquidos são
+  preservados separadamente, sem transferência automática.
+- A entrada no tanque pode registrar, opcionalmente, o **valor da compra** e o
+  **frete** (R$). O custo total é compra + frete e o custo por litro é o total
+  dividido pelos litros da entrada. Compra e frete só existem em entradas, não
+  podem ser negativos e ficam preservados no histórico imutável.
+- O custo da unidade não é calculado a partir do tanque; continua informado
+  manualmente no produto.
+- Permissões: engarrafar é permitido ao dono e ao Operador; entrada de
+  mercadoria, perda, ajuste e desfazer engarrafamento, apenas ao dono.
 
 ## 9. Clientes e fiado
+
+**Decisão do usuário:** são dois menus separados. **Clientes**
+(`apps/customers`, `/clientes/`) contém apenas o cadastro (listar, criar,
+editar). **Fiados** (`apps/receivables`, `/fiados/`) contém os lançamentos,
+recebimentos, saldos e histórico, e é o lugar do atalho "Fiado" do celular.
+Ambos são restritos ao dono (o Operador recebe 403). A tela de Clientes não
+mostra saldos nem atalho para fiado, e em Fiados os valores ficam sempre
+visíveis (a opção de ocultar valores foi removida por decisão do usuário).
 
 Cadastrar clientes com:
 
@@ -339,6 +433,15 @@ Criar testes para, no mínimo:
 - Pagamento parcial e integral de contas a pagar.
 - Planejamento por dia da semana e calendário real.
 - Sobrescrita de previsão diária.
+- Estoque por movimentos (entrada, ajuste, perda, saída por venda e estorno).
+- Comanda: itens com preço copiado, estoque baixado ao lançar o item, aviso de
+  estoque insuficiente sem bloqueio, pagamento dividido e soma igual ao total.
+- Fechamento de comanda gerando Receitas e cancelamento estornando estoque e
+  cancelando as Receitas.
+- Proteção de Receitas de comanda contra edição/cancelamento direto.
+- Permissões do Operador em produtos, estoque e comandas.
+- Tanque e engarrafamento: bloqueio por falta de litros, conversão mL/L,
+  estorno, permissões e isolamento entre empresas.
 - Proteção CSRF e validação de permissões.
 
 Não considerar uma funcionalidade concluída apenas porque sua tela foi criada.

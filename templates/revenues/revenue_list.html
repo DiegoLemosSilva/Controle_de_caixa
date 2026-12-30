@@ -347,7 +347,11 @@
                 {% else %}<span class="rv-entry__badge rv-entry__badge--pending">A receber</span>{% endif %}
             </div>
             {# Ações #}
-            {% if not is_operator %}
+            {% if revenue.tab_payment %}
+            <div class="rv-entry__actions">
+                <a href="{% url 'sales:tab_detail' revenue.tab_payment.tab_id %}" class="btn btn-sm btn-outline-primary rv-entry__action-btn">Ver comanda</a>
+            </div>
+            {% elif not is_operator %}
             <div class="rv-entry__actions">
                 {% if not revenue.is_cancelled %}
                     <details class="rv-more-options">

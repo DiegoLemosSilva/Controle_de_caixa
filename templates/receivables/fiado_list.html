@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Fiados - Controle de Caixa{% endblock %}
+{% block extra_head %}
+<link rel="stylesheet" href="{% static 'css/inventory/bulk.css' %}">
+<link rel="stylesheet" href="{% static 'css/people.css' %}">
+{% endblock %}
+
+{% block content %}
+<svg class="bk-sprite" aria-hidden="true" focusable="false">
+    <symbol id="pe-search" viewBox="0 0 24 24"><path d="M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM21 21l-4.3-4.3"/></symbol>
+    <symbol id="pe-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+</svg>
+
+<div class="bk">
+    <header class="bk-head">
+        <div>
+            <h1 class="bk-title">Fiados</h1>
+            <p class="bk-subtitle">Controle do que cada cliente deve. Não conta como receita.</p>
+        </div>
+        <a href="{% url 'receivables:fiado_create' %}" class="bk-btn bk-btn--primary"><svg class="bk-icon" aria-hidden="true"><use href="#pe-plus"/></svg> Lançar fiado</a>
+    </header>
+
+    <section class="pe-hero{% if total_open_credit > 0 %} pe-hero--due{% endif %}" aria-label="Total em aberto">
+        <div>
+            <p class="bk-eyebrow">Total de fiados em aberto</p>
+            <p class="pe-hero__amount">R$ {{ total_open_credit|floatformat:2 }}</p>
+            <p class="bk-muted">Soma de todos os clientes, inclusive inativos.</p>
+        </div>
+    </section>
+
+    <form method="get" class="pe-toolbar" role="search">
+        <div class="pe-search">
+            <svg class="bk-icon" aria-hidden="true"><use href="#pe-search"/></svg>
+            <label class="visually-hidden" for="fiado-search">Pesquisar cliente pelo nome</label>
+            <input id="fiado-search" name="q" value="{{ query }}" placeholder="Pesquisar cliente pelo nome" autocomplete="off">
+        </div>
+        <button class="bk-btn bk-btn--dark" type="submit">Pesquisar</button>
+        {% if query %}<a class="bk-btn bk-btn--ghost" href="{% url 'receivables:fiado_list' %}">Limpar</a>{% endif %}
+    </form>
+
+    {% if customers %}
+    <div class="pe-grid">
+        {% for customer in customers %}
+        <a class="pe-card{% if not customer.is_active %} pe-card--off{% endif %}" href="{% url 'receivables:fiado_account' customer.pk %}">
+            <div class="pe-card__top">
+                <span class="pe-avatar" aria-hidden="true">{{ customer.name|slice:":1"|upper }}</span>
+                <div class="pe-card__body">
+                    <p class="pe-card__name">{{ customer.name }}</p>
+                    <p class="pe-card__meta">{{ customer.phone|default:"Sem telefone" }}{% if not customer.is_active %} · inativo{% endif %}</p>
+                </div>
+                {% if customer.over_credit_limit %}<span class="pe-chip">Acima do limite</span>{% endif %}
+            </div>
+            <div class="pe-card__foot">
+                <span class="pe-card__meta">Saldo em aberto</span>
+                <strong class="pe-balance {% if customer.list_balance > 0 %}pe-balance--due{% else %}pe-balance--ok{% endif %}">R$ {{ customer.list_balance|floatformat:2 }}</strong>
+            </div>
+        </a>
+        {% endfor %}
+    </div>
+    {% else %}
+    <p class="bk-empty-line">Nenhum cliente encontrado.</p>
+    {% endif %}
+
+    {% if is_paginated %}
+    <nav aria-label="Paginação de fiados" class="pe-pager">
+        {% if page_obj.has_previous %}<a class="bk-link" href="?q={{ query|urlencode }}&page={{ page_obj.previous_page_number }}">Anterior</a>{% endif %}
+        <span>Página {{ page_obj.number }} de {{ page_obj.paginator.num_pages }}</span>
+        {% if page_obj.has_next %}<a class="bk-link" href="?q={{ query|urlencode }}&page={{ page_obj.next_page_number }}">Próxima</a>{% endif %}
+    </nav>
+    {% endif %}
+</div>
+{% endblock %}

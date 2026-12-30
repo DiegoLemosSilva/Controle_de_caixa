@@ -30,7 +30,7 @@ class MobileNavigationTests(SimpleTestCase):
         self.assertNotIn(reverse('payables:payable_list'), bottom_nav(operator))
         self.assertIn(reverse('payables:payable_list'), bottom_nav(manager))
         self.assertIn('Contas', bottom_nav(manager))
-        fiado_url = reverse('customers:receivable_quick_create')
+        fiado_url = reverse('receivables:fiado_list')
         self.assertIn(fiado_url, bottom_nav(manager))
         self.assertIn('Fiado', bottom_nav(manager))
         self.assertNotIn(fiado_url, bottom_nav(operator))

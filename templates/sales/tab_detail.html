@@ -1,0 +1,132 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Comanda #{{ tab.number }} - Controle de Caixa{% endblock %}
+{% block extra_head %}
+<link rel="stylesheet" href="{% static 'css/inventory/bulk.css' %}">
+<link rel="stylesheet" href="{% static 'css/sales/sales.css' %}">
+{% endblock %}
+
+{% block content %}
+<div class="bk">
+    <header class="bk-head">
+        <div>
+            <a href="{% url 'sales:tab_list' %}" class="bk-crumb">← Comandas</a>
+            <h1 class="bk-title">
+                #{{ tab.number }} · {{ tab.display_name|default:"Sem identificação" }}
+                {% if tab.is_open %}<span class="sl-status sl-status--open">Aberta</span>
+                {% elif tab.is_closed %}<span class="sl-status sl-status--closed">Fechada</span>
+                {% else %}<span class="sl-status sl-status--cancelled">Cancelada</span>{% endif %}
+            </h1>
+            <p class="bk-subtitle">Aberta em {{ tab.created_at|date:"d/m/Y H:i" }}</p>
+        </div>
+    </header>
+
+    <div class="sl-layout">
+        <div class="sl-main">
+            {% if tab.is_open %}
+            <section class="bk-card" aria-labelledby="sl-add-title">
+                <h2 class="bk-card__title" id="sl-add-title">Lançar item</h2>
+                {% if item_form.non_field_errors %}<div class="bk-alert" role="alert">{{ item_form.non_field_errors }}</div>{% endif %}
+                <form method="post" class="sl-add" novalidate>
+                    {% csrf_token %}
+                    <div class="bk-field{% if item_form.product.errors %} bk-field--error{% endif %}">
+                        <label class="bk-label" for="{{ item_form.product.id_for_label }}">{{ item_form.product.label }}</label>
+                        <div class="bk-input">{{ item_form.product }}</div>
+                        {% for error in item_form.product.errors %}<p class="bk-error">{{ error }}</p>{% endfor %}
+                    </div>
+                    <div class="bk-field{% if item_form.quantity.errors %} bk-field--error{% endif %}">
+                        <label class="bk-label" for="{{ item_form.quantity.id_for_label }}">{{ item_form.quantity.label }}</label>
+                        <div class="bk-input">{{ item_form.quantity }}</div>
+                        {% for error in item_form.quantity.errors %}<p class="bk-error">{{ error }}</p>{% endfor %}
+                    </div>
+                    <button type="submit" class="bk-btn bk-btn--primary">Lançar</button>
+                </form>
+                <p class="bk-hint">O estoque é baixado ao lançar. Se faltar estoque, o sistema só avisa.</p>
+            </section>
+            {% endif %}
+
+            <section class="bk-card" aria-labelledby="sl-items-title">
+                <div class="bk-card__head">
+                    <h2 class="bk-card__title" id="sl-items-title">Itens</h2>
+                </div>
+                <ul class="bk-feed">
+                    {% for item in items %}
+                    <li class="sl-item{% if item.is_removed %} sl-item--removed{% endif %}">
+                        <div>
+                            <p class="sl-item__name">{{ item.product_name }}</p>
+                            <p class="sl-item__meta">{{ item.quantity|floatformat:"-3" }} {{ item.unit }} × R$ {{ item.unit_price }}{% if item.is_removed %} · removido{% endif %}</p>
+                        </div>
+                        <p class="sl-item__sub">R$ {{ item.subtotal }}</p>
+                        {% if tab.is_open and not item.is_removed %}
+                        <form method="post" action="{% url 'sales:tab_remove_item' tab.pk item.pk %}" class="sl-item__actions">
+                            {% csrf_token %}
+                            <button type="submit" class="bk-link-danger">Remover item</button>
+                        </form>
+                        {% endif %}
+                    </li>
+                    {% empty %}
+                    <li class="bk-empty">
+                        <p class="bk-empty__title">Nenhum item lançado.</p>
+                        {% if tab.is_open %}<p class="bk-muted">Escolha um produto acima para começar.</p>{% endif %}
+                    </li>
+                    {% endfor %}
+                </ul>
+                <div class="sl-total"><span>Total</span><strong>R$ {{ total }}</strong></div>
+            </section>
+        </div>
+
+        <aside class="sl-side">
+            {% if tab.is_open %}
+            <section class="bk-card" aria-labelledby="sl-close-title">
+                <h2 class="bk-card__title" id="sl-close-title">Fechar comanda</h2>
+                <p class="bk-muted bk-lead">A soma dos pagamentos deve ser R$ {{ total }}. Cada pagamento gera uma receita; cartão exige maquininha.</p>
+                <form method="post" action="{% url 'sales:tab_close' tab.pk %}" novalidate>
+                    {% csrf_token %}
+                    {% for form in payment_forms %}
+                    <div class="sl-pay-row">
+                        {{ form.method }}
+                        {% for error in form.method.errors %}<p class="bk-error">{{ error }}</p>{% endfor %}
+                        {{ form.machine }}
+                        {% for error in form.machine.errors %}<p class="bk-error">{{ error }}</p>{% endfor %}
+                        {{ form.amount }}
+                        {% for error in form.amount.errors %}<p class="bk-error">{{ error }}</p>{% endfor %}
+                    </div>
+                    {% endfor %}
+                    <button type="submit" class="bk-btn bk-btn--success bk-btn--block" {% if total <= 0 %}disabled{% endif %}>Fechar comanda</button>
+                </form>
+            </section>
+            {% endif %}
+
+            {% if payments %}
+            <section class="bk-card" aria-labelledby="sl-pay-title">
+                <h2 class="bk-card__title" id="sl-pay-title">Pagamentos</h2>
+                {% for payment in payments %}
+                <div class="sl-pay">
+                    <div>
+                        <strong>{{ payment.get_method_display }}</strong>
+                        <p class="sl-pay__meta">{{ payment.machine.name|default:"Sem maquininha" }} · taxa R$ {{ payment.revenue.fee_amount }} · líquido R$ {{ payment.revenue.net_amount }}</p>
+                    </div>
+                    <div>
+                        <strong>R$ {{ payment.amount }}</strong>
+                        <p class="sl-pay__meta">{% if payment.revenue.is_cancelled %}Receita cancelada{% else %}Receita ativa{% endif %}</p>
+                    </div>
+                </div>
+                {% endfor %}
+            </section>
+            {% endif %}
+
+            {% if can_cancel and not tab.is_cancelled %}
+            <form method="post" action="{% url 'sales:tab_cancel' tab.pk %}" class="js-confirm" data-confirm="Cancelar esta comanda? As receitas serão canceladas e o estoque estornado.">
+                {% csrf_token %}
+                <button type="submit" class="bk-btn bk-btn--danger bk-btn--block sl-danger">Cancelar comanda</button>
+            </form>
+            {% endif %}
+        </aside>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script src="{% static 'js/revenues/scheduled_confirm.js' %}" defer></script>
+{% endblock %}

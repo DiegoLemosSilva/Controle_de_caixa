@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Lançar fiado - Controle de Caixa{% endblock %}
+{% block extra_head %}
+<link rel="stylesheet" href="{% static 'css/inventory/bulk.css' %}">
+<link rel="stylesheet" href="{% static 'css/people.css' %}">
+{% endblock %}
+
+{% block content %}
+<div class="bk">
+    <header class="bk-head">
+        <div>
+            <a href="{% url 'receivables:fiado_list' %}" class="bk-crumb">← Fiados</a>
+            <h1 class="bk-title">Lançar fiado</h1>
+            <p class="bk-subtitle">Controle do que o cliente deve. Receber depois só abate a dívida; para contar como dinheiro que entrou, lance em <a class="bk-link" href="{% url 'revenues:dashboard' %}">Receitas</a>.</p>
+        </div>
+    </header>
+
+    <section class="bk-card pe-form">
+        <form method="post" novalidate>
+            {% csrf_token %}
+            {% if form.non_field_errors %}<div class="bk-alert" role="alert">{{ form.non_field_errors }}</div>{% endif %}
+
+            <div class="bk-field{% if form.customer.errors %} bk-field--error{% endif %}">
+                <label class="bk-label" for="{{ form.customer.id_for_label }}">{{ form.customer.label }}</label>
+                <div class="bk-input">{{ form.customer }}</div>
+                {% for error in form.customer.errors %}<p class="bk-error">{{ error }}</p>{% endfor %}
+                {% if not form.fields.customer.queryset.exists %}
+                <p class="bk-hint">Nenhum cliente ativo. <a class="bk-link" href="{% url 'customers:customer_create' %}">Cadastrar cliente</a></p>
+                {% endif %}
+            </div>
+            <div class="bk-row">
+                <div class="bk-field{% if form.amount.errors %} bk-field--error{% endif %}">
+                    <label class="bk-label" for="{{ form.amount.id_for_label }}">{{ form.amount.label }}</label>
+                    <div class="bk-input"><span class="bk-input__prefix">R$</span>{{ form.amount }}</div>
+                    {% for error in form.amount.errors %}<p class="bk-error">{{ error }}</p>{% endfor %}
+                </div>
+                <div class="bk-field{% if form.date.errors %} bk-field--error{% endif %}">
+                    <label class="bk-label" for="{{ form.date.id_for_label }}">{{ form.date.label }}</label>
+                    <div class="bk-input">{{ form.date }}</div>
+                    {% for error in form.date.errors %}<p class="bk-error">{{ error }}</p>{% endfor %}
+                </div>
+            </div>
+            <div class="bk-field{% if form.description.errors %} bk-field--error{% endif %}">
+                <label class="bk-label" for="{{ form.description.id_for_label }}">{{ form.description.label }} <span class="bk-opt">opcional</span></label>
+                <div class="bk-input">{{ form.description }}</div>
+                {% for error in form.description.errors %}<p class="bk-error">{{ error }}</p>{% endfor %}
+            </div>
+
+            <div class="bk-actions">
+                <button type="submit" class="bk-btn bk-btn--primary">Lançar fiado</button>
+                <a href="{% url 'receivables:fiado_list' %}" class="bk-btn bk-btn--ghost">Cancelar</a>
+            </div>
+        </form>
+    </section>
+</div>
+{% endblock %}

@@ -1,0 +1,87 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Produtos - Controle de Caixa{% endblock %}
+{% block extra_head %}
+<link rel="stylesheet" href="{% static 'css/inventory/bulk.css' %}">
+{% endblock %}
+
+{% block content %}
+<svg class="bk-sprite" aria-hidden="true" focusable="false">
+    <symbol id="bk-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="bk-bottle" viewBox="0 0 24 24"><path d="M10 2h4M10.5 2v4L8 9.5V20a2 2 0 0 0 2 2h4a2 2 0 0 0 2-2V9.5L13.5 6V2M8 14h8"/></symbol>
+</svg>
+
+<div class="bk">
+    <header class="bk-head">
+        <div>
+            <h1 class="bk-title">Produtos</h1>
+            <p class="bk-subtitle">Garrafas de Pinga disponíveis para venda.</p>
+        </div>
+        <div class="bk-head__actions">
+            <a href="{% url 'inventory:bottle' %}" class="bk-btn bk-btn--ghost"><svg class="bk-icon" aria-hidden="true"><use href="#bk-bottle"/></svg> Engarrafar</a>
+            <a href="{% url 'inventory:product_create' %}" class="bk-btn bk-btn--primary"><svg class="bk-icon" aria-hidden="true"><use href="#bk-plus"/></svg> Novo produto</a>
+        </div>
+    </header>
+
+    <section class="bk-stats" aria-label="Resumo dos produtos">
+        <div class="bk-stat"><p class="bk-eyebrow">Produtos ativos</p><p class="bk-stat__value">{{ active_count }}</p></div>
+        <div class="bk-stat"><p class="bk-eyebrow">Garrafas em estoque</p><p class="bk-stat__value">{{ total_units|floatformat:"-3" }} <small>un</small></p></div>
+        <div class="bk-stat"><p class="bk-eyebrow">Litros engarrafados</p><p class="bk-stat__value">{{ total_liters|floatformat:"-3" }} <small>L</small></p></div>
+    </section>
+
+    <form method="get" class="bk-toolbar" role="search">
+        <div class="bk-search">
+            <label class="visually-hidden" for="product-search">Pesquisar produto</label>
+            <input id="product-search" name="q" value="{{ query }}" class="form-control" placeholder="Pesquisar por nome" autocomplete="off">
+        </div>
+        <button class="bk-btn bk-btn--dark" type="submit">Pesquisar</button>
+        {% if query %}<a class="bk-btn bk-btn--ghost" href="{% url 'inventory:product_list' %}">Limpar</a>{% endif %}
+    </form>
+
+    {% if products %}
+    <div class="bk-products-grid">
+        {% for product in products %}
+        <article class="bk-pcard{% if not product.is_active %} bk-pcard--off{% endif %}">
+            <div class="bk-pcard__top">
+                <div>
+                    <h2 class="bk-pcard__name">{{ product.name }}</h2>
+                    <div class="bk-pcard__badges">
+                        {% if product.volume_label %}<span class="bk-badge bk-badge--vol">{{ product.volume_label }}</span>{% endif %}
+                        {% if product.is_active %}<span class="bk-badge bk-badge--on">Ativo</span>{% else %}<span class="bk-badge bk-badge--off">Inativo</span>{% endif %}
+                        {% if product.current_stock < 0 %}<span class="bk-badge bk-badge--neg">Negativo</span>{% endif %}
+                    </div>
+                </div>
+                <span class="bk-pcard__price">R$ {{ product.sale_price }}</span>
+            </div>
+            <div class="bk-pcard__stock{% if product.current_stock < 0 %} bk-pcard__stock--neg{% endif %}">
+                <span class="bk-muted">Em estoque</span>
+                <strong>{{ product.current_stock|floatformat:"-3" }} un</strong>
+            </div>
+            <div class="bk-pcard__actions">
+                <a href="{% url 'inventory:stock_movement' product.pk %}" class="bk-btn bk-btn--dark bk-btn--wide">Movimentações</a>
+                <a href="{% url 'inventory:product_update' product.pk %}" class="bk-btn bk-btn--ghost">Editar</a>
+                <form method="post" action="{% url 'inventory:product_toggle_active' product.pk %}">
+                    {% csrf_token %}
+                    <button type="submit" class="bk-btn bk-btn--ghost">{% if product.is_active %}Inativar{% else %}Ativar{% endif %}</button>
+                </form>
+            </div>
+        </article>
+        {% endfor %}
+    </div>
+    {% else %}
+    <section class="bk-card bk-empty">
+        <p class="bk-empty__title">{% if query %}Nenhum produto encontrado.{% else %}Nenhum produto cadastrado.{% endif %}</p>
+        <p class="bk-muted">{% if query %}Tente outro nome.{% else %}Cadastre o primeiro em "Novo produto".{% endif %}</p>
+    </section>
+    {% endif %}
+
+    {% if is_paginated %}
+    <nav aria-label="Paginação de produtos" class="bk-toolbar bk-pager">
+        {% if page_obj.has_previous %}<a class="bk-btn bk-btn--ghost" href="?q={{ query|urlencode }}&page={{ page_obj.previous_page_number }}">Anterior</a>{% endif %}
+        <span class="bk-muted">Página {{ page_obj.number }} de {{ page_obj.paginator.num_pages }}</span>
+        {% if page_obj.has_next %}<a class="bk-btn bk-btn--ghost" href="?q={{ query|urlencode }}&page={{ page_obj.next_page_number }}">Próxima</a>{% endif %}
+    </nav>
+    {% endif %}
+</div>
+{% endblock %}

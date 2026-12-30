@@ -1,0 +1,117 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Fiado de {{ customer.name }} - Controle de Caixa{% endblock %}
+{% block extra_head %}
+<link rel="stylesheet" href="{% static 'css/inventory/bulk.css' %}">
+<link rel="stylesheet" href="{% static 'css/people.css' %}">
+{% endblock %}
+
+{% block content %}
+<div class="bk">
+    <header class="bk-head">
+        <div>
+            <a href="{% url 'receivables:fiado_list' %}" class="bk-crumb">← Fiados</a>
+            <h1 class="bk-title">{{ customer.name }}</h1>
+            <p class="bk-subtitle">{{ customer.phone|default:"Sem telefone" }}{% if customer.credit_limit is not None %} · limite R$ {{ customer.credit_limit }}{% endif %}</p>
+        </div>
+        <a href="{% url 'customers:customer_update' customer.pk %}" class="bk-btn bk-btn--ghost">Editar cadastro</a>
+    </header>
+
+    <section class="pe-hero{% if open_balance > 0 %} pe-hero--due{% endif %}" aria-label="Saldo em aberto">
+        <div>
+            <p class="bk-eyebrow">Valor total devido</p>
+            <p class="pe-hero__amount">R$ {{ open_balance|floatformat:2 }}</p>
+            {% if customer.notes %}<p class="bk-muted">{{ customer.notes }}</p>{% endif %}
+        </div>
+        <div class="pe-hero__actions">
+            <button type="button" class="bk-btn pe-btn-warn" data-bs-toggle="modal" data-bs-target="#addReceivableModal">Lançar fiado</button>
+            {% if has_open_receivable %}
+            <button type="button" class="bk-btn pe-btn-ok" data-bs-toggle="modal" data-bs-target="#receivePaymentModal">Receber pagamento</button>
+            {% endif %}
+        </div>
+    </section>
+
+    <section class="bk-card" aria-labelledby="pe-history-title">
+        <div class="bk-card__head">
+            <h2 class="bk-card__title" id="pe-history-title">Histórico</h2>
+            <span class="bk-muted">Compras e pagamentos</span>
+        </div>
+        <ul class="pe-timeline">
+            {% for entry in history %}
+            <li class="pe-event">
+                <span class="bk-item__icon {% if entry.type == 'purchase' %}bk-item__icon--out{% else %}bk-item__icon--in{% endif %}" aria-hidden="true">{% if entry.type == 'purchase' %}−{% else %}+{% endif %}</span>
+                <div>
+                    {% if entry.type == 'purchase' %}
+                    <p class="pe-event__title">{{ entry.receivable.description|default:"Fiado" }}</p>
+                    <p class="bk-item__meta">{{ entry.receivable.date|date:"d/m/Y" }} · {% if entry.receivable.status == 'open' %}em aberto{% else %}pago{% endif %}</p>
+                    {% else %}
+                    <p class="pe-event__title">Recebimento via {{ entry.payment.get_method_display }}</p>
+                    <p class="bk-item__meta">{{ entry.date|date:"d/m/Y H:i" }} · ref. {{ entry.receivable.description|default:"Fiado" }} de {{ entry.receivable.date|date:"d/m/Y" }} · saldo restante R$ {{ entry.receivable.balance|floatformat:2 }}</p>
+                    {% endif %}
+                </div>
+                {% if entry.type == 'purchase' %}
+                <strong class="pe-event__amount pe-event__amount--out">R$ {{ entry.receivable.original_amount|floatformat:2 }}</strong>
+                {% else %}
+                <strong class="pe-event__amount pe-event__amount--in">− R$ {{ entry.payment.amount|floatformat:2 }}</strong>
+                {% endif %}
+            </li>
+            {% empty %}
+            <li class="bk-empty">
+                <p class="bk-empty__title">Nenhuma compra ou pagamento registrado.</p>
+            </li>
+            {% endfor %}
+        </ul>
+    </section>
+</div>
+
+<div class="modal fade pe-modal" id="addReceivableModal" tabindex="-1" aria-labelledby="addReceivableTitle" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header border-0">
+                <h2 class="modal-title h5" id="addReceivableTitle">Lançar fiado para {{ customer.name }}</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
+            </div>
+            <form method="post">
+                {% csrf_token %}
+                <input type="hidden" name="add_receivable" value="1">
+                <div class="modal-body">
+                    <div class="mb-3"><label class="bk-label" for="{{ receivable_form.amount.id_for_label }}">{{ receivable_form.amount.label }}</label>{{ receivable_form.amount }}</div>
+                    <div class="mb-3"><label class="bk-label" for="{{ receivable_form.date.id_for_label }}">{{ receivable_form.date.label }}</label>{{ receivable_form.date }}</div>
+                    <div class="mb-1"><label class="bk-label" for="{{ receivable_form.description.id_for_label }}">{{ receivable_form.description.label }}</label>{{ receivable_form.description }}</div>
+                </div>
+                <div class="modal-footer border-0">
+                    <button type="button" class="bk-btn bk-btn--ghost" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="bk-btn pe-btn-warn">Lançar fiado</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+{% if has_open_receivable %}
+<div class="modal fade pe-modal" id="receivePaymentModal" tabindex="-1" aria-labelledby="receivePaymentTitle" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header border-0">
+                <h2 class="modal-title h5" id="receivePaymentTitle">Receber de {{ customer.name }}</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
+            </div>
+            <form method="post">
+                {% csrf_token %}
+                <div class="modal-body">
+                    <p class="bk-muted mb-3">Saldo em aberto: <strong>R$ {{ open_balance|floatformat:2 }}</strong>. Isto apenas abate a dívida; para contar como dinheiro que entrou, lance em <a class="bk-link" href="{% url 'revenues:dashboard' %}">Receitas</a>.</p>
+                    <div class="mb-3"><label class="bk-label" for="{{ payment_form.amount.id_for_label }}">{{ payment_form.amount.label }}</label>{{ payment_form.amount }}</div>
+                    <div class="mb-3"><label class="bk-label" for="{{ payment_form.method.id_for_label }}">{{ payment_form.method.label }}</label>{{ payment_form.method }}</div>
+                    <div class="mb-1"><label class="bk-label" for="{{ payment_form.paid_at.id_for_label }}">{{ payment_form.paid_at.label }}</label>{{ payment_form.paid_at }}</div>
+                </div>
+                <div class="modal-footer border-0">
+                    <button type="button" class="bk-btn bk-btn--ghost" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="bk-btn pe-btn-ok">Confirmar recebimento</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endif %}
+{% endblock %}

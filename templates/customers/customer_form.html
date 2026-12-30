@@ -1,47 +1,57 @@
 {% extends "base.html" %}
+{% load static %}
 
 {% block title %}Cliente - Controle de Caixa{% endblock %}
+{% block extra_head %}
+<link rel="stylesheet" href="{% static 'css/inventory/bulk.css' %}">
+<link rel="stylesheet" href="{% static 'css/people.css' %}">
+{% endblock %}
 
 {% block content %}
-<h1 class="h3 mb-4">{% if object %}Editar cliente{% else %}Novo cliente{% endif %}</h1>
-<div class="row">
-    <div class="col-12 col-md-6">
+<div class="bk">
+    <header class="bk-head">
+        <div>
+            <a href="{% url 'customers:customer_list' %}" class="bk-crumb">← Clientes</a>
+            <h1 class="bk-title">{% if object %}Editar cliente{% else %}Novo cliente{% endif %}</h1>
+            <p class="bk-subtitle">Dados de cadastro do cliente.</p>
+        </div>
+    </header>
+
+    <section class="bk-card pe-form">
         <form method="post" novalidate>
             {% csrf_token %}
             {% if form.errors %}
-            <div class="alert alert-danger" role="alert">
-                Verifique os campos abaixo.
-                {{ form.non_field_errors }}
-            </div>
+            <div class="bk-alert" role="alert">Verifique os campos abaixo. {{ form.non_field_errors }}</div>
             {% endif %}
-            <div class="mb-3">
-                <label class="form-label">Nome</label>
-                {{ form.name }}
-                {{ form.name.errors }}
+
+            <div class="bk-field{% if form.name.errors %} bk-field--error{% endif %}">
+                <label class="bk-label" for="{{ form.name.id_for_label }}">Nome</label>
+                <div class="bk-input">{{ form.name }}</div>
+                {% for error in form.name.errors %}<p class="bk-error">{{ error }}</p>{% endfor %}
             </div>
-            <div class="mb-3">
-                <label class="form-label">Telefone</label>
-                {{ form.phone }}
-                {{ form.phone.errors }}
+            <div class="bk-field{% if form.phone.errors %} bk-field--error{% endif %}">
+                <label class="bk-label" for="{{ form.phone.id_for_label }}">Telefone <span class="bk-opt">opcional</span></label>
+                <div class="bk-input">{{ form.phone }}</div>
+                {% for error in form.phone.errors %}<p class="bk-error">{{ error }}</p>{% endfor %}
             </div>
-            <div class="mb-3">
-                <label class="form-label">Observações</label>
-                {{ form.notes }}
-                {{ form.notes.errors }}
+            <div class="bk-field{% if form.credit_limit.errors %} bk-field--error{% endif %}">
+                <label class="bk-label" for="{{ form.credit_limit.id_for_label }}">Limite de fiado <span class="bk-opt">opcional</span></label>
+                <div class="bk-input"><span class="bk-input__prefix">R$</span>{{ form.credit_limit }}</div>
+                {% for error in form.credit_limit.errors %}<p class="bk-error">{{ error }}</p>{% endfor %}
+                <p class="bk-hint">O limite apenas gera avisos e não bloqueia lançamentos.</p>
             </div>
-            <div class="mb-3">
-                <label class="form-label" for="{{ form.credit_limit.id_for_label }}">Limite de fiado (opcional)</label>
-                {{ form.credit_limit }}
-                {{ form.credit_limit.errors }}
-                <div class="form-text">Deixe em branco para não definir limite. O limite apenas gera avisos e não bloqueia compras.</div>
+            <div class="bk-field{% if form.notes.errors %} bk-field--error{% endif %}">
+                <label class="bk-label" for="{{ form.notes.id_for_label }}">Observações <span class="bk-opt">opcional</span></label>
+                <div class="bk-input">{{ form.notes }}</div>
+                {% for error in form.notes.errors %}<p class="bk-error">{{ error }}</p>{% endfor %}
             </div>
-            <div class="form-check mb-3">
-                {{ form.is_active }}
-                <label class="form-check-label">Ativo</label>
+            <label class="pe-check">{{ form.is_active }} Cliente ativo</label>
+
+            <div class="bk-actions">
+                <button type="submit" class="bk-btn bk-btn--primary">Salvar</button>
+                <a href="{% url 'customers:customer_list' %}" class="bk-btn bk-btn--ghost">Cancelar</a>
             </div>
-            <button type="submit" class="btn btn-primary">Salvar</button>
-            <a href="{% url 'customers:customer_list' %}" class="btn btn-link">Cancelar</a>
         </form>
-    </div>
+    </section>
 </div>
 {% endblock %}

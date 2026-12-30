@@ -109,6 +109,10 @@ mesmo que estejam no grupo.
 O cancelamento de uma receita é uma decisão gerencial: o grupo Operador não
 pode cancelar receitas (bloqueado no backend, de forma fixa).
 
+O grupo Operador também pode usar **Comandas** (abrir, lançar e remover itens
+e fechar). Cancelar comandas, gerenciar produtos e ajustar estoque são
+permitidos apenas ao dono.
+
 ## Executar o sistema
 
 ```bash
@@ -194,6 +198,96 @@ Os testes cobrem, entre outros pontos exigidos pelo `AGENTS.md`:
   duplicar datas, previsões fora dos totais, confirmação com taxa da época,
   desfazer recebimento e permissões do Operador.
 - Projeção mensal baseada no histórico de receitas e contas pagas.
+- Estoque por movimentos (entrada, perda, ajuste, saída por venda e estorno),
+  imutabilidade dos movimentos e isolamento entre empresas.
+- Comandas: preço copiado para o item, baixa de estoque ao lançar o item,
+  aviso (sem bloqueio) de estoque insuficiente, pagamento dividido com soma
+  igual ao total, geração de Receitas no fechamento, cancelamento com estorno
+  de estoque e das Receitas, proteção das Receitas de comanda contra edição,
+  cancelamento ou exclusão diretos, e permissões do Operador.
+
+## Produtos, estoque e comandas
+
+- **Produtos** (menu Produtos, somente dono): todo produto é **Pinga
+  engarrafada**. O cadastro tem só três campos: **nome**, **volume de 1
+  unidade** (número + mL ou L, ex.: 500 mL, 2 L) e **preço de venda**. O
+  produto é ligado à Pinga automaticamente (a Pinga é criada se não existir),
+  a unidade é sempre "un" e não há estoque mínimo. Todo produto controla
+  estoque; o estoque inicial vem de **Engarrafar** ou de uma **entrada** manual.
+- **Estoque** é o saldo dos movimentos (entrada, perda, ajuste, saída por
+  venda e estorno). Movimentos nunca são editados nem apagados; erros são
+  corrigidos com um novo movimento (ajuste exige motivo).
+- **Movimentações do produto** (botão "Movimentações" na lista de produtos):
+  mostra o saldo e o histórico do produto, no mesmo padrão do Estoque bruto,
+  sem formulário de registro (o estoque entra por **Engarrafar**). Entradas,
+  perdas e ajustes já existentes podem ser **desfeitos** (somente o dono): o
+  sistema registra um movimento de estorno ligado ao original, o saldo volta
+  ao que era e nada é apagado. Cada movimento só pode ser desfeito uma vez.
+  Vendas não são desfeitas aqui: use a comanda. O **engarrafamento** tem o
+  botão "Desfazer engarrafamento" no histórico do produto e no histórico do
+  Estoque bruto (somente o dono); ao desfazer, a tela volta para onde você
+  estava.
+- **Lista de produtos:** painel com produtos ativos, garrafas em estoque e
+  litros engarrafados, busca por nome e um cartão por produto (volume, preço,
+  estoque e ações), em uma coluna no celular.
+- **Comandas** (menu Comandas): toda comanda é aberta para um **cliente
+  cadastrado** (ativo e da mesma empresa); sem cliente não há comanda. O
+  cliente é escolhido digitando o nome em uma caixa de texto com pesquisa
+  (sugestões dos clientes ativos), validada no backend; não há campo de
+  observação. O nome do cliente identifica a comanda. A lista
+  mostra comandas abertas em cartões, total em aberto e as últimas encerradas;
+  o detalhe traz o lançamento de itens e, ao lado (computador) ou abaixo
+  (celular), o fechamento com pagamentos. Lance itens e feche com uma
+  ou mais formas de pagamento (a soma deve ser igual ao total). O estoque é
+  baixado assim que o item é lançado; remover o item estorna a baixa. Se
+  faltar estoque, o sistema apenas avisa (estoque negativo é permitido).
+- Cada pagamento da comanda fechada gera uma **Receita** (com a maquininha e a
+  taxa da época). O dinheiro continua sendo contado somente em Receitas.
+- Receitas geradas por comanda não podem ser editadas nem canceladas na tela
+  de Receitas: cancele a comanda, o que cancela as Receitas e estorna o
+  estoque. O histórico é preservado.
+- Preço, nome e custo são copiados para o item; alterar o produto depois não
+  muda vendas antigas. Descontos e taxa de serviço não fazem parte desta versão.
+- Fiado não faz parte da comanda: continua apenas como controle de dívida.
+
+### Tanque (estoque a granel) e engarrafamento
+
+- **Estoque bruto** (item **Estoque** do menu principal, somente dono; o
+  Operador continua vendo **Engarrafar** no lugar): a tela abre
+  diretamente o saldo da **Pinga**, o formulário de entrada, perda e ajuste e
+  o histórico das últimas 100 movimentações. Não há cadastro de tanque nem
+  escolha do líquido para compras: a Pinga é criada na primeira entrada.
+  Compra e frete são opcionais, e o saldo não pode ficar negativo. Registros
+  antigos de outros líquidos permanecem no banco, separados da Pinga, mas não
+  são listados nessa tela; seus saldos e vínculos não são transferidos.
+  A tela também mostra os **litros engarrafados em estoque**: para cada produto
+  ligado a um tanque, unidades em estoque de venda × volume da garrafa, com o
+  total em litros e o detalhe por produto. Vendas reduzem esse total; estoque
+  negativo não entra na soma.
+- **Volume do produto:** informado em **mL ou L** no cadastro (o sistema
+  converte e grava em litros). Vários produtos (500 mL, 1 L, 2 L) saem da
+  mesma Pinga.
+- **Limpeza de produtos antigos:** o comando
+  `python manage.py remover_produtos_nao_pinga` simula (sem apagar) a remoção
+  de produtos e tanques que não sejam a Pinga; só apaga com `--confirmar`, em
+  uma única transação. As Receitas nunca são tocadas.
+- **Engarrafar** (menu Engarrafar, dono e Operador): informe o produto e a
+  quantidade de unidades. O sistema abate `unidades x volume` litros do tanque
+  e soma as unidades ao estoque de venda, em uma única operação. Se faltar
+  líquido no tanque, a operação é **bloqueada**.
+- **Desfazer** (somente dono): devolve os litros ao tanque e retira as unidades
+  do estoque de venda, sem apagar histórico. Não é permitido se parte das
+  unidades já saiu do estoque de venda.
+- **Compra e frete:** em cada entrada de mercadoria, informe o valor pago e o
+  frete em R$ (opcionais). O sistema soma os dois e mostra, no histórico do
+  líquido, o total e o custo por litro (total ÷ litros da entrada). Compra e
+  frete só existem em entradas e não podem ser negativos.
+- Perda no engarrafamento é registrada à parte, como perda do tanque. A venda
+  em comanda baixa apenas o estoque de venda. O custo da unidade continua
+  sendo informado manualmente no produto.
+- Testes automatizados cobrem: bloqueio por falta de litros, conversão mL/L,
+  desfazer (inclusive o bloqueio quando já houve venda), permissões do
+  Operador, proteção CSRF e isolamento entre empresas.
 
 ## Contas a pagar recorrentes (Fixa, Semanal e Parcelada)
 
@@ -352,10 +446,12 @@ config/            Configurações do projeto Django (settings, urls)
 apps/
     core/           Modelos e constantes compartilhadas
     businesses/     Empresas (Business) e isolamento por usuário
-    customers/      Clientes
-    receivables/    Fiado (controle de dívidas de clientes) e pagamentos
+    customers/      Clientes (apenas cadastro)
+    receivables/    Fiados: lançamentos, recebimentos, saldos e histórico
     payables/       Contas a pagar e pagamentos
     revenues/       Receitas diárias (bruto, taxa, líquido) e maquininhas
+    inventory/      Produtos, estoque por movimentos, tanque e engarrafamento
+    sales/          Comandas (itens, pagamentos e fechamento gerando Receitas)
     planning/       Planejamento financeiro mensal
     projection/     Projeção mensal de receitas e gastos
 templates/          Templates HTML (Bootstrap 5)
@@ -372,7 +468,21 @@ static/             CSS, JS e arquivos do PWA
   momento do lançamento: alterar a maquininha depois não muda lançamentos
   antigos. Correções são feitas por cancelamento (o histórico é mantido).
   Não há abertura, conferência nem fechamento de caixa: qualquer data pode
-  ser lançada. Vendas, comandas e produtos foram removidos do sistema.
+  ser lançada. Vendas por comandas e controle de estoque (módulos Comandas e
+  Produtos) geram Receitas e seguem as regras descritas acima.
+- **Clientes** (`/clientes/`) e **Fiados** (`/fiados/`) são menus separados:
+  Clientes guarda só o cadastro (nome, telefone, limite, situação); Fiados
+  traz os saldos, a conta de cada cliente, o lançamento e o recebimento.
+  Ambos são restritos ao dono.
+- **Clientes e Fiados (telas):** Clientes mostra o cadastro em cartões, sem
+  atalho nem saldo de fiado. Fiados mostra o total em destaque, os saldos
+  por cliente, a conta de cada cliente (lançar, receber e histórico) e o
+  lançamento rápido, sempre com os valores visíveis.
+- **Navegação:** no computador, barra superior fixa com a página atual
+  destacada e o menu "Mais" (Estoque, Produtos, Contas a pagar,
+  Planejamento e Projeção). No celular, barra inferior com Receitas,
+  Comandas, Fiados, Contas e Menu, que abre uma folha com todas as áreas em
+  ícones. O Operador vê apenas Receitas, Comandas e Engarrafar.
 - **Fiado** é apenas controle de dívida: é lançado direto no cliente
   (data, valor e descrição). Receber um pagamento de fiado abate a dívida
   (do mais antigo ao mais novo), mas **não gera receita**; para contar
@@ -389,8 +499,8 @@ static/             CSS, JS e arquivos do PWA
 - O limite de fiado no cadastro de clientes é opcional e informativo:
   ultrapassá-lo gera um aviso, mas não bloqueia o lançamento. O total de
   fiados da lista considera apenas recebíveis em aberto, incluindo
-  clientes inativos, independentemente da pesquisa. Ocultar valores é
-  apenas uma opção visual, não uma proteção de acesso.
+  clientes inativos, independentemente da pesquisa. Os valores de Fiados
+  ficam sempre visíveis (a opção de ocultar valores foi removida).
 - Não há sincronização offline: todas as operações financeiras exigem conexão.
 - O MVP trabalha com um usuário por empresa (estrutura preparada para evoluir
   para múltiplos usuários por empresa no futuro).

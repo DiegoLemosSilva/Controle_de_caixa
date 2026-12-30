@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Comandas - Controle de Caixa{% endblock %}
+{% block extra_head %}
+<link rel="stylesheet" href="{% static 'css/inventory/bulk.css' %}">
+<link rel="stylesheet" href="{% static 'css/sales/sales.css' %}">
+{% endblock %}
+
+{% block content %}
+<div class="bk">
+    <header class="bk-head">
+        <div>
+            <h1 class="bk-title">Comandas</h1>
+            <p class="bk-subtitle">Cada comanda pertence a um cliente cadastrado.</p>
+        </div>
+    </header>
+
+    <section class="bk-stats" aria-label="Resumo das comandas">
+        <div class="bk-stat"><p class="bk-eyebrow">Comandas abertas</p><p class="bk-stat__value">{{ open_tabs|length }}</p></div>
+        <div class="bk-stat"><p class="bk-eyebrow">Total em aberto</p><p class="bk-stat__value"><small>R$</small> {{ open_total }}</p></div>
+        <div class="bk-stat"><p class="bk-eyebrow">Encerradas (últimas 30)</p><p class="bk-stat__value">{{ recent_tabs|length }}</p></div>
+    </section>
+
+    <section class="bk-card sl-open" aria-labelledby="sl-open-title">
+        <h2 class="bk-card__title" id="sl-open-title">Nova comanda</h2>
+        {% if has_customers %}
+        <form method="post" action="{% url 'sales:tab_open' %}" class="sl-open__form" novalidate>
+            {% csrf_token %}
+            <div class="bk-field{% if open_form.customer.errors %} bk-field--error{% endif %}">
+                <label class="bk-label" for="{{ open_form.customer.id_for_label }}">{{ open_form.customer.label }}</label>
+                <div class="bk-input">{{ open_form.customer }}</div>
+                <datalist id="tab-customers">
+                    {% for customer in customer_names %}<option value="{{ customer.name }}"></option>{% endfor %}
+                </datalist>
+                {% for error in open_form.customer.errors %}<p class="bk-error">{{ error }}</p>{% endfor %}
+            </div>
+            <button type="submit" class="bk-btn bk-btn--primary sl-open__submit">Abrir comanda</button>
+        </form>
+        {% else %}
+        <p class="bk-empty-line">Cadastre um cliente para abrir comandas.
+            {% if can_register_customer %}<a href="{% url 'customers:customer_create' %}">Cadastrar cliente</a>{% else %}Peça ao dono para cadastrar.{% endif %}</p>
+        {% endif %}
+    </section>
+
+    <h2 class="sl-section">Abertas</h2>
+    {% if open_tabs %}
+    <div class="sl-grid">
+        {% for tab in open_tabs %}
+        <a class="sl-card" href="{% url 'sales:tab_detail' tab.pk %}">
+            <span class="sl-card__num">#{{ tab.number }}</span>
+            <span class="sl-card__body">
+                <span class="sl-card__name">{{ tab.display_name|default:"Sem identificação" }}</span>
+                <span class="sl-card__meta">aberta {{ tab.created_at|date:"d/m H:i" }}</span>
+            </span>
+            <span class="sl-card__total">R$ {{ tab.total }}</span>
+        </a>
+        {% endfor %}
+    </div>
+    {% else %}
+    <p class="bk-empty-line">Nenhuma comanda aberta.</p>
+    {% endif %}
+
+    <h2 class="sl-section">Encerradas recentemente</h2>
+    <section class="bk-card">
+        <ul class="bk-feed">
+            {% for tab in recent_tabs %}
+            <li class="bk-item">
+                <span class="sl-card__num">#{{ tab.number }}</span>
+                <div class="bk-item__body">
+                    <p class="bk-item__title">{{ tab.display_name|default:"Sem identificação" }}</p>
+                    <p class="bk-item__meta">{% if tab.is_closed %}Fechada em {{ tab.closed_at|date:"d/m/Y H:i" }}{% else %}Cancelada em {{ tab.cancelled_at|date:"d/m/Y H:i" }}{% endif %}</p>
+                </div>
+                <div class="sl-end">
+                    {% if tab.is_closed %}<span class="bk-badge bk-badge--on">Fechada</span>{% else %}<span class="bk-badge bk-badge--off">Cancelada</span>{% endif %}
+                    <a href="{% url 'sales:tab_detail' tab.pk %}" class="bk-link">Detalhes</a>
+                </div>
+            </li>
+            {% empty %}
+            <li class="bk-empty"><p class="bk-empty__title">Nenhuma comanda encerrada.</p></li>
+            {% endfor %}
+        </ul>
+    </section>
+</div>
+{% endblock %}

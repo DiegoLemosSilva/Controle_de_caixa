@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}{% if object %}Editar produto{% else %}Novo produto{% endif %} - Controle de Caixa{% endblock %}
+{% block extra_head %}
+<link rel="stylesheet" href="{% static 'css/inventory/bulk.css' %}">
+{% endblock %}
+
+{% block content %}
+<div class="bk bk-narrow">
+    <header class="bk-head">
+        <div>
+            <a href="{% url 'inventory:product_list' %}" class="bk-crumb">← Produtos e estoque</a>
+            <h1 class="bk-title">{% if object %}Editar produto{% else %}Novo produto{% endif %}</h1>
+            <p class="bk-subtitle">Todo produto é Pinga engarrafada.</p>
+        </div>
+    </header>
+
+    <form method="post" class="bk-card" novalidate>
+        {% csrf_token %}
+        {% if form.non_field_errors %}<div class="bk-alert" role="alert">{{ form.non_field_errors }}</div>{% endif %}
+
+        <div class="bk-field{% if form.name.errors %} bk-field--error{% endif %}">
+            <label class="bk-label" for="{{ form.name.id_for_label }}">Nome</label>
+            <div class="bk-input">{{ form.name }}</div>
+            <p class="bk-hint">Ex.: Garrafa 500 mL</p>
+            {% for error in form.name.errors %}<p class="bk-error">{{ error }}</p>{% endfor %}
+        </div>
+
+        <div class="bk-field{% if form.volume_value.errors or form.volume_unit.errors %} bk-field--error{% endif %}">
+            <label class="bk-label" for="{{ form.volume_value.id_for_label }}">{{ form.volume_value.label }}</label>
+            <div class="bk-volume">
+                <div class="bk-input">{{ form.volume_value }}</div>
+                <div class="bk-input">{{ form.volume_unit }}</div>
+            </div>
+            <p class="bk-hint">Escolha mL ou L. Ex.: 500 mL, 2 L.</p>
+            {% for error in form.volume_value.errors %}<p class="bk-error">{{ error }}</p>{% endfor %}
+            {% for error in form.volume_unit.errors %}<p class="bk-error">{{ error }}</p>{% endfor %}
+        </div>
+
+        <div class="bk-field{% if form.sale_price.errors %} bk-field--error{% endif %}">
+            <label class="bk-label" for="{{ form.sale_price.id_for_label }}">Preço de venda</label>
+            <div class="bk-input"><span class="bk-input__prefix">R$</span>{{ form.sale_price }}</div>
+            {% for error in form.sale_price.errors %}<p class="bk-error">{{ error }}</p>{% endfor %}
+        </div>
+
+        <div class="bk-actions">
+            <button type="submit" class="bk-btn bk-btn--primary">Salvar</button>
+            <a href="{% url 'inventory:product_list' %}" class="bk-btn bk-btn--ghost">Cancelar</a>
+        </div>
+    </form>
+</div>
+{% endblock %}

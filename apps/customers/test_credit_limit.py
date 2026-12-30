@@ -48,7 +48,7 @@ class CustomerCreditTests(TestCase):
         self.assertEqual(balances[self.customer.pk]['open_balance'], Decimal('30.00'))
         self.assertEqual(projected_credit(self.customer, balances), Decimal('30.00'))
         self.assertNotIn(self.other_customer.pk, balances)
-        response = self.client.get(reverse('customers:customer_list'), {'q': 'ANA'})
+        response = self.client.get(reverse('receivables:fiado_list'), {'q': 'ANA'})
         self.assertEqual(response.context['total_open_credit'], Decimal('30.00'))
         self.assertEqual(list(response.context['customers']), [self.customer])
         self.assertNotContains(response, 'Ana outra')
@@ -59,9 +59,10 @@ class CustomerCreditTests(TestCase):
         self._fiado(other, '30.00')
         other.is_active = False
         other.save(update_fields=['is_active'])
-        response = self.client.get(reverse('customers:customer_list'), {'q': 'Ana'})
+        response = self.client.get(reverse('receivables:fiado_list'), {'q': 'Ana'})
         self.assertEqual(response.context['total_open_credit'], Decimal('50.00'))
-        self.assertContains(response, 'data-value="20,00"')
+        self.assertContains(response, 'R$ 20,00')
+        self.assertNotContains(response, 'toggle-values-btn')
         self.assertNotContains(response, 'Bruno')
 
     def test_cancelled_receivable_does_not_count(self):
@@ -72,7 +73,7 @@ class CustomerCreditTests(TestCase):
 
     def test_receivable_above_limit_is_recorded_and_warned(self):
         response = self.client.post(
-            reverse('customers:customer_detail', args=[self.customer.pk]),
+            reverse('receivables:fiado_account', args=[self.customer.pk]),
             {
                 'add_receivable': '1', 'date': timezone.localdate().isoformat(),
                 'amount': '60.00', 'description': 'Compras',
@@ -85,7 +86,7 @@ class CustomerCreditTests(TestCase):
 
     def test_receivable_within_limit_is_not_warned(self):
         response = self.client.post(
-            reverse('customers:customer_detail', args=[self.customer.pk]),
+            reverse('receivables:fiado_account', args=[self.customer.pk]),
             {
                 'add_receivable': '1', 'date': timezone.localdate().isoformat(),
                 'amount': '40.00',
@@ -96,7 +97,7 @@ class CustomerCreditTests(TestCase):
 
     def test_other_business_customer_cannot_receive_receivable(self):
         response = self.client.post(
-            reverse('customers:customer_detail', args=[self.other_customer.pk]),
+            reverse('receivables:fiado_account', args=[self.other_customer.pk]),
             {
                 'add_receivable': '1', 'date': timezone.localdate().isoformat(),
                 'amount': '5.00',

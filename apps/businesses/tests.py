@@ -41,7 +41,7 @@ class BusinessIsolationTests(TestCase):
         client.login(username='user_a', password='senha12345')
 
         response = client.get(
-            reverse('customers:customer_detail', args=[self.customer_b.pk])
+            reverse('receivables:fiado_account', args=[self.customer_b.pk])
         )
         self.assertEqual(response.status_code, 404)
 
@@ -116,6 +116,7 @@ class OperatorGroupRestrictionTests(TestCase):
         self.client.login(username='operador', password='senha12345')
         response = self.client.get(reverse('customers:customer_list'))
         self.assertEqual(response.status_code, 403)
+        self.assertEqual(self.client.get(reverse('receivables:fiado_list')).status_code, 403)
 
     def test_operator_is_denied_payables(self):
         self.client.login(username='operador', password='senha12345')

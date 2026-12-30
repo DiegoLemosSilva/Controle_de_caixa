@@ -2,66 +2,65 @@
 {% load static %}
 
 {% block title %}Clientes - Controle de Caixa{% endblock %}
-
-{% block content %}
-<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
-    <h1 class="h3 mb-0">Clientes</h1>
-    <div class="d-flex gap-2 flex-wrap">
-        <button type="button" id="toggle-values-btn" class="btn btn-outline-secondary btn-sm" aria-pressed="false">👁️ Mostrar valores</button>
-        <a href="{% url 'customers:customer_create' %}" class="btn btn-primary btn-sm">Novo cliente</a>
-    </div>
-</div>
-
-<div class="card border-warning mb-4">
-    <div class="card-body">
-        <h2 class="h6 text-muted">Total de fiados em aberto</h2>
-        <div class="fs-4 fw-bold text-warning-emphasis js-money-value" data-value="{{ total_open_credit|floatformat:2 }}">R$ ••••••</div>
-        <p class="small text-muted mb-0">Saldo de todos os clientes, inclusive inativos. O fiado é apenas controle e não conta como receita.</p>
-    </div>
-</div>
-
-<form method="get" class="row g-2 mb-3" role="search">
-    <div class="col-12 col-md-6">
-        <label class="visually-hidden" for="customer-search">Pesquisar cliente pelo nome</label>
-        <input id="customer-search" name="q" value="{{ query }}" class="form-control" placeholder="Pesquisar cliente pelo nome">
-    </div>
-    <div class="col-auto"><button class="btn btn-outline-primary" type="submit">Pesquisar</button></div>
-    {% if query %}<div class="col-auto"><a class="btn btn-link" href="{% url 'customers:customer_list' %}">Limpar</a></div>{% endif %}
-</form>
-
-<div class="table-responsive">
-    <table class="table table-striped align-middle">
-        <thead><tr><th>Nome</th><th>Telefone</th><th>Saldo em aberto (fiado)</th><th>Situação</th><th></th></tr></thead>
-        <tbody>
-            {% for customer in customers %}
-            <tr>
-                <td>{{ customer.name }}{% if customer.over_credit_limit %} <span class="badge bg-warning text-dark">Limite de fiado ultrapassado</span>{% endif %}</td>
-                <td>{{ customer.phone|default:"-" }}</td>
-                <td class="{% if customer.list_balance > 0 %}table-balance-positive{% endif %}">
-                    <span class="js-money-value" data-value="{{ customer.list_balance|floatformat:2 }}">R$ ••••••</span>
-                </td>
-                <td>{% if customer.is_active %}<span class="badge bg-success">Ativo</span>{% else %}<span class="badge bg-secondary">Inativo</span>{% endif %}</td>
-                <td>
-                    <a href="{% url 'customers:customer_detail' customer.pk %}" class="btn btn-sm btn-outline-primary">Detalhes</a>
-                    <a href="{% url 'customers:customer_update' customer.pk %}" class="btn btn-sm btn-outline-secondary">Editar</a>
-                </td>
-            </tr>
-            {% empty %}
-            <tr><td colspan="5" class="text-center text-muted">Nenhum cliente encontrado.</td></tr>
-            {% endfor %}
-        </tbody>
-    </table>
-</div>
-
-{% if is_paginated %}
-<nav aria-label="Paginação de clientes" class="d-flex align-items-center gap-3">
-    {% if page_obj.has_previous %}<a href="?q={{ query|urlencode }}&page={{ page_obj.previous_page_number }}">Anterior</a>{% endif %}
-    <span>Página {{ page_obj.number }} de {{ page_obj.paginator.num_pages }}</span>
-    {% if page_obj.has_next %}<a href="?q={{ query|urlencode }}&page={{ page_obj.next_page_number }}">Próxima</a>{% endif %}
-</nav>
-{% endif %}
+{% block extra_head %}
+<link rel="stylesheet" href="{% static 'css/inventory/bulk.css' %}">
+<link rel="stylesheet" href="{% static 'css/people.css' %}">
 {% endblock %}
 
-{% block extra_scripts %}
-<script src="{% static 'js/customers/customer_list.js' %}" defer></script>
+{% block content %}
+<svg class="bk-sprite" aria-hidden="true" focusable="false">
+    <symbol id="pe-search" viewBox="0 0 24 24"><path d="M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM21 21l-4.3-4.3"/></symbol>
+    <symbol id="pe-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+</svg>
+
+<div class="bk">
+    <header class="bk-head">
+        <div>
+            <h1 class="bk-title">Clientes</h1>
+            <p class="bk-subtitle">Cadastro de clientes. Lançamentos e saldos ficam em Fiados.</p>
+        </div>
+        <a href="{% url 'customers:customer_create' %}" class="bk-btn bk-btn--primary"><svg class="bk-icon" aria-hidden="true"><use href="#pe-plus"/></svg> Novo cliente</a>
+    </header>
+
+    <form method="get" class="pe-toolbar" role="search">
+        <div class="pe-search">
+            <svg class="bk-icon" aria-hidden="true"><use href="#pe-search"/></svg>
+            <label class="visually-hidden" for="customer-search">Pesquisar cliente pelo nome</label>
+            <input id="customer-search" name="q" value="{{ query }}" placeholder="Pesquisar cliente pelo nome" autocomplete="off">
+        </div>
+        <button class="bk-btn bk-btn--dark" type="submit">Pesquisar</button>
+        {% if query %}<a class="bk-btn bk-btn--ghost" href="{% url 'customers:customer_list' %}">Limpar</a>{% endif %}
+    </form>
+
+    {% if customers %}
+    <div class="pe-grid">
+        {% for customer in customers %}
+        <article class="pe-card{% if not customer.is_active %} pe-card--off{% endif %}">
+            <div class="pe-card__top">
+                <span class="pe-avatar" aria-hidden="true">{{ customer.name|slice:":1"|upper }}</span>
+                <div class="pe-card__body">
+                    <p class="pe-card__name">{{ customer.name }}</p>
+                    <p class="pe-card__meta">{{ customer.phone|default:"Sem telefone" }}</p>
+                </div>
+                {% if customer.is_active %}<span class="bk-badge bk-badge--on">Ativo</span>{% else %}<span class="bk-badge bk-badge--off">Inativo</span>{% endif %}
+            </div>
+            <div class="pe-card__foot">
+                <span class="pe-card__meta">{% if customer.credit_limit is not None %}Limite de fiado R$ {{ customer.credit_limit }}{% else %}Sem limite de fiado{% endif %}</span>
+                <a href="{% url 'customers:customer_update' customer.pk %}" class="bk-btn bk-btn--ghost pe-edit">Editar</a>
+            </div>
+        </article>
+        {% endfor %}
+    </div>
+    {% else %}
+    <p class="bk-empty-line">Nenhum cliente encontrado.</p>
+    {% endif %}
+
+    {% if is_paginated %}
+    <nav aria-label="Paginação de clientes" class="pe-pager">
+        {% if page_obj.has_previous %}<a class="bk-link" href="?q={{ query|urlencode }}&page={{ page_obj.previous_page_number }}">Anterior</a>{% endif %}
+        <span>Página {{ page_obj.number }} de {{ page_obj.paginator.num_pages }}</span>
+        {% if page_obj.has_next %}<a class="bk-link" href="?q={{ query|urlencode }}&page={{ page_obj.next_page_number }}">Próxima</a>{% endif %}
+    </nav>
+    {% endif %}
+</div>
 {% endblock %}

@@ -111,7 +111,7 @@ class RevenueDashboardView(BusinessRequiredMixin, TemplateView):
 
         revenues = list(
             Revenue.objects.filter(business=self.business, date__gte=first, date__lte=last, deleted_at__isnull=True)
-            .select_related('machine', 'created_by', 'scheduled_origin')
+            .select_related('machine', 'created_by', 'scheduled_origin', 'tab_payment')
             .order_by('date', 'created_at')
         )
         day_totals = totals_by_day(self.business, first, last)

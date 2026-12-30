@@ -19,7 +19,10 @@ urlpatterns = [
 
     path('', include('apps.revenues.urls')),
     path('clientes/', include('apps.customers.urls')),
+    path('fiados/', include('apps.receivables.urls')),
     path('contas-a-pagar/', include('apps.payables.urls')),
+    path('produtos/', include('apps.inventory.urls')),
+    path('comandas/', include('apps.sales.urls')),
     path('planejamento/', include('apps.planning.urls')),
     path('projecao/', include('apps.projection.urls')),
 ]

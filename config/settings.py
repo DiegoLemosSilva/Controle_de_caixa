@@ -72,6 +72,8 @@ INSTALLED_APPS = [
     'apps.receivables',
     'apps.payables',
     'apps.revenues',
+    'apps.inventory',
+    'apps.sales',
     'apps.planning',
     'apps.projection',
 ]

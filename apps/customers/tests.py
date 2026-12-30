@@ -16,10 +16,56 @@ from .models import Customer
 User = get_user_model()
 
 
+class CustomerRegistrationViewTests(TestCase):
+    """Clientes: apenas cadastro, sem lançamentos nem saldos de fiado."""
+
+    def setUp(self):
+        self.business = Business.objects.create(name='Empresa Teste')
+        self.user = User.objects.create_user(username='gerente', password='senha12345')
+        BusinessOwner.objects.create(user=self.user, business=self.business)
+        self.customer = Customer.objects.create(business=self.business, name='Baiano')
+        self.client = Client()
+        self.client.login(username='gerente', password='senha12345')
+
+    def test_list_shows_registration_only_without_fiado_data(self):
+        create_receivable(
+            self.business, self.customer, Decimal('40.00'), timezone.localdate()
+        )
+        response = self.client.get(reverse('customers:customer_list'))
+        self.assertContains(response, 'Baiano')
+        self.assertContains(response, reverse('customers:customer_update', args=[self.customer.pk]))
+        self.assertNotContains(response, reverse('receivables:fiado_account', args=[self.customer.pk]))
+        self.assertNotContains(response, 'Ver fiado')
+        self.assertNotContains(response, 'Saldo em aberto')
+        self.assertNotIn('total_open_credit', response.context)
+
+    def test_create_and_update_customer(self):
+        response = self.client.post(reverse('customers:customer_create'), {
+            'name': 'Novo Cliente', 'phone': '1199999', 'is_active': 'on',
+        })
+        self.assertEqual(response.status_code, 302)
+        created = Customer.objects.get(name='Novo Cliente')
+        self.assertEqual(created.business, self.business)
+        response = self.client.post(
+            reverse('customers:customer_update', args=[created.pk]),
+            {'name': 'Cliente Editado', 'phone': '', 'is_active': 'on'},
+        )
+        self.assertEqual(response.status_code, 302)
+        created.refresh_from_db()
+        self.assertEqual(created.name, 'Cliente Editado')
+
+    def test_customers_no_longer_handle_fiado_routes(self):
+        from django.urls import NoReverseMatch
+
+        for name in ('customers:customer_detail', 'customers:receivable_quick_create'):
+            with self.assertRaises(NoReverseMatch):
+                reverse(name, args=[self.customer.pk] if 'detail' in name else [])
+
+
 class CustomerDetailViewTests(TestCase):
     """
-    Tela de detalhe do cliente: valor total devido, lançamento direto de
-    fiado, recebimento (distribuído automaticamente) e histórico.
+    Conta de fiado do cliente (módulo Fiados): valor total devido, lançamento
+    direto de fiado, recebimento (distribuído automaticamente) e histórico.
     """
 
     def setUp(self):
@@ -30,7 +76,7 @@ class CustomerDetailViewTests(TestCase):
 
         self.client = Client()
         self.client.login(username='operador', password='senha12345')
-        self.url = reverse('customers:customer_detail', args=[self.customer.pk])
+        self.url = reverse('receivables:fiado_account', args=[self.customer.pk])
 
     def _fiado(self, amount, description=''):
         return create_receivable(
@@ -100,7 +146,7 @@ class CustomerDetailViewTests(TestCase):
     def test_other_business_customer_detail_is_not_accessible(self):
         other = Business.objects.create(name='Outra')
         foreign = Customer.objects.create(business=other, name='Estranho')
-        response = self.client.get(reverse('customers:customer_detail', args=[foreign.pk]))
+        response = self.client.get(reverse('receivables:fiado_account', args=[foreign.pk]))
         self.assertEqual(response.status_code, 404)
 
 
@@ -121,7 +167,7 @@ class ReceivableQuickCreateViewTests(TestCase):
         self.foreign = Customer.objects.create(business=self.other_business, name='Estranho')
         self.client = Client()
         self.client.login(username='gerente', password='senha12345')
-        self.url = reverse('customers:receivable_quick_create')
+        self.url = reverse('receivables:fiado_create')
 
     def _post(self, customer, **overrides):
         data = {
@@ -143,7 +189,7 @@ class ReceivableQuickCreateViewTests(TestCase):
     def test_creates_receivable_without_revenue_and_redirects_to_customer(self):
         response = self._post(self.customer)
         self.assertRedirects(
-            response, reverse('customers:customer_detail', args=[self.customer.pk])
+            response, reverse('receivables:fiado_account', args=[self.customer.pk])
         )
         receivable = Receivable.objects.get()
         self.assertEqual(receivable.customer, self.customer)

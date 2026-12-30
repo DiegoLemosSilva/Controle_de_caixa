@@ -149,11 +149,28 @@ def receive_day(business, user, day):
     return count
 
 
+def is_tab_revenue(revenue):
+    """True quando a receita foi gerada por uma comanda (apps.sales)."""
+    return hasattr(revenue, 'tab_payment')
+
+
+TAB_REVENUE_MESSAGE = (
+    'Esta receita foi gerada por uma comanda. '
+    'Para corrigi-la, cancele a comanda.'
+)
+
+
 @transaction.atomic
-def cancel_revenue(revenue, user):
-    """Cancela a receita preservando o histórico. Não permite cancelar duas vezes."""
+def cancel_revenue(revenue, user, from_tab=False):
+    """
+    Cancela a receita preservando o histórico. Não permite cancelar duas vezes.
+    Receitas de comanda só podem ser canceladas pelo cancelamento da comanda
+    (`from_tab=True`, usado por apps.sales).
+    """
     Business.objects.select_for_update().get(pk=revenue.business_id)
     revenue = Revenue.objects.select_for_update().get(pk=revenue.pk, business_id=revenue.business_id)
+    if is_tab_revenue(revenue) and not from_tab:
+        raise ValidationError(TAB_REVENUE_MESSAGE)
     if revenue.is_cancelled:
         raise ValidationError('Esta receita já foi cancelada.')
     revenue.status = Revenue.STATUS_CANCELLED
@@ -176,6 +193,8 @@ def delete_revenue(revenue, user):
     """
     Business.objects.select_for_update().get(pk=revenue.business_id)
     revenue = Revenue.objects.select_for_update().get(pk=revenue.pk, business_id=revenue.business_id)
+    if is_tab_revenue(revenue):
+        raise ValidationError(TAB_REVENUE_MESSAGE)
     if revenue.deleted_at:
         raise ValidationError('Esta receita já foi excluída.')
     if not revenue.is_cancelled:
@@ -200,6 +219,8 @@ def update_revenue(revenue, date, method, gross_amount, machine=None, descriptio
     """
     Business.objects.select_for_update().get(pk=revenue.business_id)
     revenue = Revenue.objects.select_for_update().get(pk=revenue.pk, business_id=revenue.business_id)
+    if is_tab_revenue(revenue):
+        raise ValidationError(TAB_REVENUE_MESSAGE)
     if revenue.is_cancelled or revenue.deleted_at:
         raise ValidationError('Somente receitas ativas podem ser editadas.')
     if date is None:

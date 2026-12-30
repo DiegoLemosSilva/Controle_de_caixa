@@ -1,0 +1,176 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Estoque bruto — Pinga{% endblock %}
+{% block extra_head %}
+<link rel="stylesheet" href="{% static 'css/inventory/bulk.css' %}">
+{% endblock %}
+
+{% block content %}
+<svg class="bk-sprite" aria-hidden="true" focusable="false">
+    <symbol id="bk-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="bk-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+    <symbol id="bk-adjust" viewBox="0 0 24 24"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></symbol>
+    <symbol id="bk-bottle" viewBox="0 0 24 24"><path d="M10 2h4M10.5 2v4L8 9.5V20a2 2 0 0 0 2 2h4a2 2 0 0 0 2-2V9.5L13.5 6V2M8 14h8"/></symbol>
+    <symbol id="bk-back" viewBox="0 0 24 24"><path d="M19 12H5M11 6l-6 6 6 6"/></symbol>
+    <symbol id="bk-undo" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3"/></symbol>
+    <symbol id="bk-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.500"/></symbol>
+</svg>
+
+<div class="bk">
+    <header class="bk-head">
+        <div>
+            <a href="{% url 'inventory:product_list' %}" class="bk-crumb"><svg class="bk-icon" aria-hidden="true"><use href="#bk-back"/></svg> Produtos e estoque</a>
+            <h1 class="bk-title">Estoque bruto</h1>
+            <p class="bk-subtitle">Pinga a granel e já engarrafada, em litros.</p>
+        </div>
+        <a href="{% url 'inventory:bottle' %}" class="bk-btn bk-btn--dark"><svg class="bk-icon" aria-hidden="true"><use href="#bk-bottle"/></svg> Engarrafar</a>
+    </header>
+
+    <section class="bk-summary" aria-label="Resumo do estoque">
+        <div>
+            <p class="bk-eyebrow">Total de Pinga</p>
+            <p class="bk-total">{{ total_liters|floatformat:"-3" }}<span>L</span></p>
+            <p class="bk-muted">Soma do tanque e das garrafas em estoque.</p>
+        </div>
+        <div class="bk-split">
+            <div class="bk-bar" role="img" aria-label="{{ bulk_pct }}% a granel e {{ bottled_pct }}% engarrafado">
+                {% if total_liters > 0 %}<span class="bk-bar__seg bk-bar__seg--bulk" data-width="{{ bulk_pct }}"></span><span class="bk-bar__seg bk-bar__seg--bottled" data-width="{{ bottled_pct }}"></span>{% endif %}
+            </div>
+            <dl class="bk-kpis">
+                <div class="bk-kpi">
+                    <dt><span class="bk-dot bk-dot--bulk"></span>No tanque (granel)</dt>
+                    <dd class="bk-kpi__value">{{ current_balance|floatformat:"-3" }} <small>L</small></dd>
+                    <dd class="bk-kpi__sub">{{ bulk_pct }}% do total</dd>
+                </div>
+                <div class="bk-kpi">
+                    <dt><span class="bk-dot bk-dot--bottled"></span>Engarrafado</dt>
+                    <dd class="bk-kpi__value">{{ bottled_liters|floatformat:"-3" }} <small>L</small></dd>
+                    <dd class="bk-kpi__sub">{{ bottled_units|floatformat:"-3" }} garrafa{{ bottled_units|pluralize }} · {{ bottled_pct }}%</dd>
+                </div>
+            </dl>
+        </div>
+    </section>
+
+    <div class="bk-grid">
+        <aside class="bk-aside">
+            <section class="bk-card" aria-labelledby="bk-form-title">
+                <h2 class="bk-card__title" id="bk-form-title">Registrar movimento</h2>
+                <p class="bk-muted bk-lead">O saldo do tanque nunca fica negativo.</p>
+                <form method="post" novalidate data-bulk-form>
+                    {% csrf_token %}
+                    {% if form.non_field_errors %}<div class="bk-alert" role="alert">{{ form.non_field_errors }}</div>{% endif %}
+
+                    <fieldset class="bk-seg">
+                        <legend class="bk-label">Tipo</legend>
+                        <div class="bk-seg__track">
+                            <label class="bk-seg__opt"><input type="radio" name="kind" value="entry" {% if form.kind.value != 'loss' and form.kind.value != 'adjustment' %}checked{% endif %}><span><svg class="bk-icon" aria-hidden="true"><use href="#bk-plus"/></svg>Entrada</span></label>
+                            <label class="bk-seg__opt"><input type="radio" name="kind" value="loss" {% if form.kind.value == 'loss' %}checked{% endif %}><span><svg class="bk-icon" aria-hidden="true"><use href="#bk-minus"/></svg>Perda</span></label>
+                            <label class="bk-seg__opt"><input type="radio" name="kind" value="adjustment" {% if form.kind.value == 'adjustment' %}checked{% endif %}><span><svg class="bk-icon" aria-hidden="true"><use href="#bk-adjust"/></svg>Ajuste</span></label>
+                        </div>
+                        {% for error in form.kind.errors %}<p class="bk-error">{{ error }}</p>{% endfor %}
+                    </fieldset>
+
+                    <div class="bk-field{% if form.liters.errors %} bk-field--error{% endif %}">
+                        <label class="bk-label" for="{{ form.liters.id_for_label }}">Quantidade</label>
+                        <div class="bk-input">{{ form.liters }}<span class="bk-input__unit">L</span></div>
+                        <p class="bk-hint" data-liters-hint>Litros que entram no tanque.</p>
+                        {% for error in form.liters.errors %}<p class="bk-error">{{ error }}</p>{% endfor %}
+                    </div>
+
+                    <div class="bk-row" data-entry-only>
+                        <div class="bk-field{% if form.purchase_amount.errors %} bk-field--error{% endif %}">
+                            <label class="bk-label" for="{{ form.purchase_amount.id_for_label }}">Valor pago</label>
+                            <div class="bk-input"><span class="bk-input__prefix">R$</span>{{ form.purchase_amount }}</div>
+                            {% for error in form.purchase_amount.errors %}<p class="bk-error">{{ error }}</p>{% endfor %}
+                        </div>
+                        <div class="bk-field{% if form.freight_amount.errors %} bk-field--error{% endif %}">
+                            <label class="bk-label" for="{{ form.freight_amount.id_for_label }}">Frete</label>
+                            <div class="bk-input"><span class="bk-input__prefix">R$</span>{{ form.freight_amount }}</div>
+                            {% for error in form.freight_amount.errors %}<p class="bk-error">{{ error }}</p>{% endfor %}
+                        </div>
+                    </div>
+
+                    <div class="bk-field{% if form.reason.errors %} bk-field--error{% endif %}">
+                        <label class="bk-label" for="{{ form.reason.id_for_label }}">Observação <span class="bk-opt" data-reason-opt>opcional</span></label>
+                        <div class="bk-input">{{ form.reason }}</div>
+                        {% for error in form.reason.errors %}<p class="bk-error">{{ error }}</p>{% endfor %}
+                    </div>
+
+                    <button type="submit" class="bk-btn bk-btn--primary bk-btn--block">Registrar movimento</button>
+                </form>
+            </section>
+        </aside>
+
+        <div class="bk-main">
+            <section class="bk-card" aria-labelledby="bk-bottled-title">
+                <div class="bk-card__head">
+                    <h2 class="bk-card__title" id="bk-bottled-title">Engarrafado em estoque</h2>
+                    <span class="bk-pill">{{ bottled_liters|floatformat:"-3" }} L</span>
+                </div>
+                {% if bottled_items %}
+                <ul class="bk-products">
+                    {% for item in bottled_items %}
+                    <li class="bk-product">
+                        <div class="bk-product__top">
+                            <span class="bk-product__name">{{ item.product.name }}</span>
+                            <strong class="bk-product__liters">{{ item.liters|floatformat:"-3" }} L</strong>
+                        </div>
+                        <div class="bk-meter" aria-hidden="true"><span data-width="{{ item.share }}"></span></div>
+                        <p class="bk-product__meta">{{ item.units|floatformat:"-3" }} un × {{ item.product.bulk_volume|floatformat:"-3" }} L</p>
+                    </li>
+                    {% endfor %}
+                </ul>
+                {% else %}
+                <p class="bk-empty-line">Nenhuma garrafa em estoque no momento.</p>
+                {% endif %}
+            </section>
+
+            <section class="bk-card" aria-labelledby="bk-history-title">
+                <div class="bk-card__head">
+                    <h2 class="bk-card__title" id="bk-history-title">Histórico</h2>
+                    <span class="bk-muted">Últimos 100 movimentos</span>
+                </div>
+                <ul class="bk-feed">
+                    {% for movement in movements %}
+                    <li class="bk-item{% if movement.is_undone %} bk-item--undone{% endif %}">
+                        <span class="bk-item__icon {% if movement.quantity < 0 %}bk-item__icon--out{% else %}bk-item__icon--in{% endif %}" aria-hidden="true">
+                            <svg class="bk-icon"><use href="{% if movement.kind == 'adjustment' %}#bk-adjust{% elif movement.kind == 'bottling' %}#bk-bottle{% elif movement.kind == 'bottling_undo' %}#bk-undo{% elif movement.quantity < 0 %}#bk-minus{% else %}#bk-plus{% endif %}"/></svg>
+                        </span>
+                        <div class="bk-item__body">
+                            <p class="bk-item__title">{{ movement.get_kind_display }}{% if movement.reason %}<span class="bk-item__reason"> · {{ movement.reason }}</span>{% endif %}</p>
+                            <p class="bk-item__meta">{{ movement.created_at|date:"d/m/Y H:i" }} · {{ movement.created_by.get_username }}</p>
+                            {% if movement.bottling_ref and not movement.is_undone %}
+                            <form method="post" action="{% url 'inventory:bottling_undo' movement.bottling_ref.pk %}" class="js-confirm bk-undo" data-confirm="Desfazer este engarrafamento? Os litros voltam ao tanque e as unidades saem do estoque de venda.">
+                                {% csrf_token %}
+                                <input type="hidden" name="next" value="{% url 'inventory:bulk_list' %}">
+                                <button type="submit" class="bk-link-danger">Desfazer engarrafamento</button>
+                            </form>
+                            {% endif %}
+                            {% if movement.total_cost is not None %}
+                            <p class="bk-item__cost">
+                                {% if movement.purchase_amount is not None %}Compra R$ {{ movement.purchase_amount }}{% endif %}
+                                {% if movement.freight_amount is not None %} · Frete R$ {{ movement.freight_amount }}{% endif %}
+                                · Total R$ {{ movement.total_cost }}{% if movement.cost_per_liter is not None %} · R$ {{ movement.cost_per_liter }}/L{% endif %}
+                            </p>
+                            {% endif %}
+                        </div>
+                        <strong class="bk-item__qty {% if movement.quantity < 0 %}bk-item__qty--out{% else %}bk-item__qty--in{% endif %}">{% if movement.quantity > 0 %}+{% endif %}{{ movement.quantity|floatformat:"-3" }} L</strong>
+                    </li>
+                    {% empty %}
+                    <li class="bk-empty">
+                        <p class="bk-empty__title">Nenhuma movimentação registrada.</p>
+                        <p class="bk-muted">Registre a primeira entrada de Pinga ao lado.</p>
+                    </li>
+                    {% endfor %}
+                </ul>
+            </section>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script src="{% static 'js/revenues/scheduled_confirm.js' %}" defer></script>
+<script src="{% static 'js/inventory/bulk.js' %}" defer></script>
+{% endblock %}

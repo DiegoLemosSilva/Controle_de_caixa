@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Movimentações de {{ product.name }} - Controle de Caixa{% endblock %}
+{% block extra_head %}
+<link rel="stylesheet" href="{% static 'css/inventory/bulk.css' %}">
+{% endblock %}
+
+{% block content %}
+<svg class="bk-sprite" aria-hidden="true" focusable="false">
+    <symbol id="bk-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="bk-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+    <symbol id="bk-adjust" viewBox="0 0 24 24"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></symbol>
+    <symbol id="bk-bottle" viewBox="0 0 24 24"><path d="M10 2h4M10.5 2v4L8 9.5V20a2 2 0 0 0 2 2h4a2 2 0 0 0 2-2V9.5L13.5 6V2M8 14h8"/></symbol>
+    <symbol id="bk-back" viewBox="0 0 24 24"><path d="M19 12H5M11 6l-6 6 6 6"/></symbol>
+    <symbol id="bk-undo" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3"/></symbol>
+</svg>
+
+<div class="bk">
+    <header class="bk-head">
+        <div>
+            <a href="{% url 'inventory:product_list' %}" class="bk-crumb"><svg class="bk-icon" aria-hidden="true"><use href="#bk-back"/></svg> Produtos</a>
+            <h1 class="bk-title">{{ product.name }}</h1>
+            <p class="bk-subtitle">{% if product.volume_label %}{{ product.volume_label }} por unidade · {% endif %}R$ {{ product.sale_price }}</p>
+        </div>
+        <a href="{% url 'inventory:product_update' product.pk %}" class="bk-btn bk-btn--ghost">Editar produto</a>
+    </header>
+
+    <section class="bk-summary bk-summary--single {% if current_stock < 0 %}bk-summary--alert{% endif %}" aria-label="Saldo do produto">
+        <div>
+            <p class="bk-eyebrow">Estoque de venda</p>
+            <p class="bk-total">{{ current_stock|floatformat:"-3" }}<span>un</span></p>
+            {% if current_stock < 0 %}
+            <p class="bk-error">Estoque negativo: engarrafe mais unidades para regularizar.</p>
+            {% else %}
+            <p class="bk-muted">Soma de todas as movimentações abaixo.</p>
+            {% endif %}
+        </div>
+    </section>
+
+    <section class="bk-card" aria-labelledby="bk-history-title">
+        <div class="bk-card__head">
+            <h2 class="bk-card__title" id="bk-history-title">Movimentações</h2>
+            <span class="bk-muted">Últimos 100 movimentos</span>
+        </div>
+        <ul class="bk-feed">
+            {% for movement in movements %}
+            <li class="bk-item{% if movement.is_undone %} bk-item--undone{% endif %}">
+                <span class="bk-item__icon {% if movement.quantity < 0 %}bk-item__icon--out{% else %}bk-item__icon--in{% endif %}" aria-hidden="true">
+                    <svg class="bk-icon"><use href="{% if movement.kind == 'adjustment' %}#bk-adjust{% elif movement.kind == 'bottling' %}#bk-bottle{% elif movement.kind == 'undo' or movement.kind == 'bottling_undo' or movement.kind == 'reversal' %}#bk-undo{% elif movement.quantity < 0 %}#bk-minus{% else %}#bk-plus{% endif %}"/></svg>
+                </span>
+                <div class="bk-item__body">
+                    <p class="bk-item__title">{{ movement.get_kind_display }}{% if movement.is_undone %} <span class="bk-item__reason">· desfeita</span>{% endif %}{% if movement.reason %}<span class="bk-item__reason"> · {{ movement.reason }}</span>{% endif %}</p>
+                    <p class="bk-item__meta">{{ movement.created_at|date:"d/m/Y H:i" }} · {{ movement.created_by.get_username }}{% if movement.unit_cost is not None %} · custo R$ {{ movement.unit_cost }}{% endif %}</p>
+                    {% if movement.bottling_ref and not movement.is_undone %}
+                    <form method="post" action="{% url 'inventory:bottling_undo' movement.bottling_ref.pk %}" class="js-confirm bk-undo" data-confirm="Desfazer este engarrafamento? Os litros voltam ao tanque e as unidades saem do estoque de venda.">
+                        {% csrf_token %}
+                        <input type="hidden" name="next" value="{% url 'inventory:stock_movement' product.pk %}">
+                        <button type="submit" class="bk-link-danger">Desfazer engarrafamento</button>
+                    </form>
+                    {% endif %}
+                    {% if movement.can_undo %}
+                    <form method="post" action="{% url 'inventory:stock_movement_undo' movement.pk %}" class="js-confirm bk-undo" data-confirm="Desfazer esta operação? Um estorno será registrado no histórico e o saldo volta ao que era.">
+                        {% csrf_token %}
+                        <button type="submit" class="bk-link-danger">Desfazer</button>
+                    </form>
+                    {% endif %}
+                </div>
+                <strong class="bk-item__qty {% if movement.quantity < 0 %}bk-item__qty--out{% else %}bk-item__qty--in{% endif %}">{% if movement.quantity > 0 %}+{% endif %}{{ movement.quantity|floatformat:"-3" }} un</strong>
+            </li>
+            {% empty %}
+            <li class="bk-empty">
+                <p class="bk-empty__title">Nenhuma movimentação registrada.</p>
+                <p class="bk-muted">Use Engarrafar para colocar garrafas no estoque.</p>
+            </li>
+            {% endfor %}
+        </ul>
+    </section>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script src="{% static 'js/revenues/scheduled_confirm.js' %}" defer></script>
+{% endblock %}
