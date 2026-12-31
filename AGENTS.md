@@ -367,6 +367,24 @@ modelos próprios. **O fiado não entra no relatório.**
 - Recebimentos e contas reutilizam os serviços de Receitas e Contas a pagar;
   não duplicar cálculos nem somar a mesma movimentação por tabelas diferentes.
 
+## 12.2 Cartões de crédito
+
+**Decisão do usuário:** o módulo `apps/cards` (rota `/cartoes/`, menu
+Finanças > Cartões, somente dono) cadastra cartões com dia de vencimento e
+permite lançar compras em cada fatura mensal.
+
+- Cada fatura (`CardInvoice`, cartão + vencimento) tem uma conta a pagar
+  (`Payable`) ligada, criada na primeira compra. É essa conta que aparece em
+  Contas a pagar e, quando paga, nos gastos. Planejamento, Projeção e
+  Relatório continuam lendo apenas `Payable`; nunca somar `CardPurchase` nos
+  indicadores (evita contagem dupla).
+- O valor da conta é sempre recalculado das compras ativas. A conta da fatura
+  não pode ser editada nem excluída em Contas a pagar; só paga ou reaberta.
+- Compras removidas preservam o histórico (`removed_at`). Fatura paga não
+  aceita compras nem remoções até ser reaberta. Sem compras ativas, a conta
+  fica cancelada.
+- Não há parcelamento de compra nem data de corte nesta versão.
+
 ## 13. Fechamento diário (removido)
 
 O fechamento diário, a abertura de caixa e a conferência de caixa físico foram

@@ -36,6 +36,27 @@ MONTH_NAMES_PT = [
 ]
 
 
+CARD_INVOICE_MESSAGE = (
+    'Esta conta é a fatura de um cartão e o valor vem das compras lançadas. '
+    'Altere a fatura em Cartões; aqui você só pode marcá-la como paga ou aberta.'
+)
+
+
+def _card_invoice_block(request, business, pk):
+    """Redireciona para a fatura quando a conta pertence a um cartão; senão None."""
+    payable = Payable.objects.filter(
+        pk=pk, business=business, card_invoice__isnull=False
+    ).select_related('card_invoice').first()
+    if payable is None:
+        return None
+    messages.error(request, CARD_INVOICE_MESSAGE)
+    due = payable.card_invoice.due_date
+    return redirect(
+        f"{reverse('cards:card_detail', args=[payable.card_invoice.card_id])}"
+        f"?year={due.year}&month={due.month}"
+    )
+
+
 class PayableListView(BusinessRequiredMixin, ListView):
     template_name = 'payables/payable_list.html'
     context_object_name = 'payables'
@@ -199,8 +220,17 @@ class PayableUpdateView(BusinessRequiredMixin, UpdateView):
         queryset = Payable.objects.filter(business=self.business)
         return queryset.select_for_update() if self.request.method == 'POST' else queryset
 
+    def get(self, request, *args, **kwargs):
+        blocked = _card_invoice_block(request, self.business, kwargs.get('pk'))
+        if blocked:
+            return blocked
+        return super().get(request, *args, **kwargs)
+
     @transaction.atomic
     def post(self, request, *args, **kwargs):
+        blocked = _card_invoice_block(request, self.business, kwargs.get('pk'))
+        if blocked:
+            return blocked
         return super().post(request, *args, **kwargs)
 
     def get_context_data(self, **kwargs):
@@ -236,10 +266,16 @@ class PayableDeleteView(BusinessRequiredMixin, View):
     template_name = 'payables/payable_confirm_delete.html'
 
     def get(self, request, pk):
+        blocked = _card_invoice_block(request, self.business, pk)
+        if blocked:
+            return blocked
         payable = get_object_or_404(Payable.objects.select_related('series'), pk=pk, business=self.business)
         return render(request, self.template_name, {'payable': payable})
 
     def post(self, request, pk):
+        blocked = _card_invoice_block(request, self.business, pk)
+        if blocked:
+            return blocked
         payable = get_object_or_404(Payable.objects.select_related('series'), pk=pk, business=self.business)
         year, month = payable.due_date.year, payable.due_date.month
         try:

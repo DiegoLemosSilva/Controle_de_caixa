@@ -21,6 +21,7 @@
 <div class="sb-group">
     <p class="sb-title">Finanças</p>
     <a class="sb-link{% if ns == 'payables' %} is-active{% endif %}" href="{% url 'payables:payable_list' %}" title="Contas a pagar"{% if ns == 'payables' %} aria-current="page"{% endif %}><svg class="nv-icon" aria-hidden="true"><use href="#nv-bills"/></svg><span>Contas a pagar</span></a>
+    <a class="sb-link{% if ns == 'cards' %} is-active{% endif %}" href="{% url 'cards:card_list' %}" title="Cartões"{% if ns == 'cards' %} aria-current="page"{% endif %}><svg class="nv-icon" aria-hidden="true"><use href="#nv-card"/></svg><span>Cartões</span></a>
     <a class="sb-link{% if ns == 'planning' %} is-active{% endif %}" href="{% url 'planning:plan_dashboard' %}" title="Planejamento"{% if ns == 'planning' %} aria-current="page"{% endif %}><svg class="nv-icon" aria-hidden="true"><use href="#nv-plan"/></svg><span>Planejamento</span></a>
     <a class="sb-link{% if ns == 'projection' %} is-active{% endif %}" href="{% url 'projection:projection' %}" title="Projeção"{% if ns == 'projection' %} aria-current="page"{% endif %}><svg class="nv-icon" aria-hidden="true"><use href="#nv-chart"/></svg><span>Projeção</span></a>
 </div>

@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Cartões - APP Gestão Financeira e Estoque{% endblock %}
+{% block extra_head %}
+<link rel="stylesheet" href="{% static 'css/inventory/bulk.css' %}">
+<link rel="stylesheet" href="{% static 'css/cards/cards.css' %}">
+{% endblock %}
+
+{% block content %}
+<div class="bk cd">
+    <header class="bk-head">
+        <div>
+            <h1 class="bk-title">Cartões de crédito</h1>
+            <p class="bk-subtitle">Cada fatura aparece em Contas a pagar e nos gastos, no dia do vencimento.</p>
+        </div>
+        <a href="{% url 'cards:card_create' %}" class="bk-btn bk-btn--primary">Novo cartão</a>
+    </header>
+
+    {% if rows %}
+    <section class="bk-card cd-total" aria-label="Total das próximas faturas">
+        <p class="bk-eyebrow">Próximas faturas (cartões ativos)</p>
+        <p class="cd-total__value">R$ {{ grand_total }}</p>
+    </section>
+
+    <ul class="cd-grid">
+        {% for row in rows %}
+        <li class="bk-card cd-card{% if not row.card.is_active %} is-inactive{% endif %}">
+            <div class="cd-card__top">
+                <h2 class="cd-card__name">{{ row.card.name }}</h2>
+                <span class="bk-pill">vence dia {{ row.card.due_day }}</span>
+            </div>
+            <p class="bk-muted">Próxima fatura: {{ row.due_date|date:"d/m/Y" }}</p>
+            <p class="cd-card__value">R$ {{ row.total }}</p>
+            <p class="bk-muted">
+                {% if row.status == 'paid' %}Paga{% elif row.status == 'pending' %}Em aberto{% elif row.status == 'cancelled' %}Sem compras{% else %}Nenhuma compra lançada{% endif %}
+                {% if not row.card.is_active %} · cartão inativo{% endif %}
+            </p>
+            <a href="{% url 'cards:card_detail' row.card.pk %}?year={{ row.year }}&month={{ row.month }}" class="bk-btn bk-btn--dark bk-btn--block">Ver fatura e lançar compras</a>
+        </li>
+        {% endfor %}
+    </ul>
+    {% else %}
+    <section class="bk-card bk-empty">
+        <p class="bk-empty__title">Nenhum cartão cadastrado.</p>
+        <p class="bk-muted">Cadastre um cartão com o dia do vencimento para lançar as compras da fatura.</p>
+        <a href="{% url 'cards:card_create' %}" class="bk-btn bk-btn--primary">Cadastrar cartão</a>
+    </section>
+    {% endif %}
+</div>
+{% endblock %}

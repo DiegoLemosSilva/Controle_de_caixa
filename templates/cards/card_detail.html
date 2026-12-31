@@ -1,0 +1,90 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}{{ card.name }} - APP Gestão Financeira e Estoque{% endblock %}
+{% block extra_head %}
+<link rel="stylesheet" href="{% static 'css/inventory/bulk.css' %}">
+<link rel="stylesheet" href="{% static 'css/cards/cards.css' %}">
+{% endblock %}
+
+{% block content %}
+<div class="bk cd">
+    <header class="bk-head">
+        <div>
+            <a href="{% url 'cards:card_list' %}" class="bk-crumb">Cartões</a>
+            <h1 class="bk-title">{{ card.name }}</h1>
+            <p class="bk-subtitle">Fatura de {{ month_label }}/{{ year }} · vence em {{ due_date|date:"d/m/Y" }}</p>
+        </div>
+        <nav class="cd-nav" aria-label="Navegar entre faturas">
+            <a class="bk-btn bk-btn--ghost" href="?year={{ previous_year }}&month={{ previous_month }}">&larr; Anterior</a>
+            <a class="bk-btn bk-btn--ghost" href="?year={{ next_year }}&month={{ next_month }}">Próxima &rarr;</a>
+        </nav>
+    </header>
+
+    <section class="bk-card cd-total" aria-label="Total da fatura">
+        <p class="bk-eyebrow">Total da fatura</p>
+        <p class="cd-total__value">R$ {{ total }}</p>
+        <p class="bk-muted">
+            {% if is_paid %}Fatura paga.
+            {% elif payable %}Em aberto. Ela aparece nos gastos quando for paga em <a class="bk-link" href="{% url 'payables:payable_detail' payable.pk %}">Contas a pagar</a>.
+            {% else %}Nenhuma compra lançada nesta fatura.{% endif %}
+        </p>
+    </section>
+
+    <div class="cd-columns">
+        <section class="bk-card" aria-labelledby="cd-new-title">
+            <h2 class="bk-card__title" id="cd-new-title">Lançar compra</h2>
+            {% if is_paid %}
+            <p class="bk-muted">Esta fatura já está paga. Reabra a conta em Contas a pagar para lançar ou remover compras.</p>
+            {% elif not card.is_active %}
+            <p class="bk-muted">Cartão inativo: não é possível lançar compras.</p>
+            {% else %}
+            <form method="post" action="{% url 'cards:purchase_create' card.pk %}" novalidate>
+                {% csrf_token %}
+                <input type="hidden" name="year" value="{{ year }}">
+                <input type="hidden" name="month" value="{{ month }}">
+                {% for field in form %}
+                <div class="bk-field{% if field.errors %} bk-field--error{% endif %}">
+                    <label class="bk-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+                    <div class="bk-input">{{ field }}</div>
+                    {% for error in field.errors %}<p class="bk-error">{{ error }}</p>{% endfor %}
+                </div>
+                {% endfor %}
+                <button type="submit" class="bk-btn bk-btn--primary bk-btn--block">Lançar na fatura</button>
+            </form>
+            {% endif %}
+        </section>
+
+        <section class="bk-card" aria-labelledby="cd-list-title">
+            <div class="bk-card__head">
+                <h2 class="bk-card__title" id="cd-list-title">Compras da fatura</h2>
+            </div>
+            {% if purchases %}
+            <ul class="bk-feed">
+                {% for purchase in purchases %}
+                <li class="bk-item{% if purchase.is_removed %} bk-item--undone{% endif %}">
+                    <div class="bk-item__body">
+                        <p class="bk-item__title">{{ purchase.description }}</p>
+                        <p class="bk-item__meta">{{ purchase.date|date:"d/m/Y" }}{% if purchase.is_removed %} · removida{% endif %}</p>
+                        {% if not purchase.is_removed and not is_paid %}
+                        <form method="post" action="{% url 'cards:purchase_remove' purchase.pk %}" class="js-confirm bk-undo" data-confirm="Remover esta compra da fatura?">
+                            {% csrf_token %}
+                            <button type="submit" class="bk-link-danger">Remover</button>
+                        </form>
+                        {% endif %}
+                    </div>
+                    <strong class="bk-item__qty">R$ {{ purchase.amount }}</strong>
+                </li>
+                {% endfor %}
+            </ul>
+            {% else %}
+            <p class="bk-empty-line">Nenhuma compra nesta fatura.</p>
+            {% endif %}
+        </section>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script src="{% static 'js/revenues/scheduled_confirm.js' %}" defer></script>
+{% endblock %}

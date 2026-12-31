@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Novo cartão - APP Gestão Financeira e Estoque{% endblock %}
+{% block extra_head %}
+<link rel="stylesheet" href="{% static 'css/inventory/bulk.css' %}">
+<link rel="stylesheet" href="{% static 'css/cards/cards.css' %}">
+{% endblock %}
+
+{% block content %}
+<div class="bk cd">
+    <header class="bk-head">
+        <div>
+            <a href="{% url 'cards:card_list' %}" class="bk-crumb">Cartões</a>
+            <h1 class="bk-title">Novo cartão</h1>
+            <p class="bk-subtitle">Informe o nome e o dia em que a fatura vence todo mês.</p>
+        </div>
+    </header>
+
+    <form method="post" class="bk-card cd-form" novalidate>
+        {% csrf_token %}
+        {% if form.non_field_errors %}<div class="bk-alert" role="alert">{{ form.non_field_errors|join:" " }}</div>{% endif %}
+
+        <div class="bk-field{% if form.name.errors %} bk-field--error{% endif %}">
+            <label class="bk-label" for="{{ form.name.id_for_label }}">{{ form.name.label }}</label>
+            <div class="bk-input">{{ form.name }}</div>
+            {% for error in form.name.errors %}<p class="bk-error">{{ error }}</p>{% endfor %}
+        </div>
+
+        <div class="bk-field{% if form.due_day.errors %} bk-field--error{% endif %}">
+            <label class="bk-label" for="{{ form.due_day.id_for_label }}">{{ form.due_day.label }}</label>
+            <div class="bk-input">{{ form.due_day }}</div>
+            <p class="bk-hint">Em meses mais curtos, o vencimento recua para o último dia do mês.</p>
+            {% for error in form.due_day.errors %}<p class="bk-error">{{ error }}</p>{% endfor %}
+        </div>
+
+        <button type="submit" class="bk-btn bk-btn--primary bk-btn--block">Cadastrar cartão</button>
+    </form>
+</div>
+{% endblock %}

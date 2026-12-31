@@ -77,6 +77,7 @@ INSTALLED_APPS = [
     'apps.planning',
     'apps.projection',
     'apps.reports',
+    'apps.cards',
 ]
 
 MIDDLEWARE = [

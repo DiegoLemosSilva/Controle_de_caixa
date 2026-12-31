@@ -317,6 +317,26 @@ O **fiado não entra** no relatório.
   vendido, então mudar o volume de um produto não altera litros vendidos antigos
   (itens antigos receberam o volume do produto na migração `sales.0004`).
 
+## Cartões de crédito (menu Finanças > Cartões, somente dono)
+
+Cadastre o cartão com o **nome** e o **dia do vencimento** (ex.: Nubank, dia 15).
+Em **Cartões**, abra o cartão para ver a fatura de cada mês, navegar entre
+faturas e **lançar compras** (data, descrição e valor).
+
+- A fatura de cada mês vira uma **conta a pagar** com o vencimento do cartão,
+  criada na primeira compra. Ela aparece em Contas a pagar e, quando é marcada
+  como **paga**, entra nos **gastos** (Planejamento, Projeção e Relatório),
+  sem contar a compra duas vezes.
+- O valor da conta é sempre a soma das compras ativas da fatura. Não pode ser
+  editado nem excluído em Contas a pagar (o bloqueio redireciona para a fatura);
+  só pode ser marcada como paga ou reaberta lá.
+- Remover uma compra preserva o histórico (ela fica riscada) e recalcula a
+  fatura. Sem compras ativas, a conta fica cancelada.
+- Fatura **paga** não aceita compras novas nem remoções: reabra a conta antes.
+- Dia de vencimento 31 recua para o último dia dos meses mais curtos.
+- O módulo não tem parcelamento de compra nem fechamento de fatura por data de
+  corte: a compra vai para a fatura escolhida na tela.
+
 ## Contas a pagar recorrentes (Fixa, Semanal e Parcelada)
 
 Na tela de Contas a pagar, ao criar uma nova conta é possível escolher
@@ -511,6 +531,7 @@ apps/
     planning/       Planejamento financeiro mensal
     projection/     Projeção mensal de receitas e gastos
     reports/        Relatório financeiro e operacional (somente leitura)
+    cards/          Cartões de crédito, faturas (ligadas a Contas a pagar) e compras
 templates/          Templates HTML (Bootstrap 5)
 static/             CSS, JS e arquivos do PWA
 ```

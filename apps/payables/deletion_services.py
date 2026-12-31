@@ -22,6 +22,11 @@ def delete_payable(business, payable_id, user, scope):
     payable = Payable.objects.select_for_update().get(pk=payable_id, business=business)
     if payable.series_id != original['series_id']:
         raise ValidationError('A conta foi alterada. Tente novamente.')
+    if hasattr(payable, 'card_invoice'):
+        raise ValidationError(
+            'Esta conta é a fatura de um cartão e não pode ser excluída. '
+            'Remova as compras em Cartões.'
+        )
 
     if scope == 'series':
         if series is None:

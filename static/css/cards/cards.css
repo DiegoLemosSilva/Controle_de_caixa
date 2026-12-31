@@ -1,0 +1,20 @@
+/* Cartões de crédito — complemento do sistema visual bk- (inventory/bulk.css) */
+.cd-nav { display: flex; gap: .5rem; }
+.cd-total { margin-bottom: 1.5rem; }
+.cd-total__value { margin: .3rem 0; font-size: 2rem; font-weight: 700; letter-spacing: -.02em; color: var(--bk-ink); font-variant-numeric: tabular-nums; }
+
+.cd-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 1rem; margin: 0; padding: 0; list-style: none; }
+.cd-card { display: flex; flex-direction: column; gap: .5rem; }
+.cd-card.is-inactive { opacity: .6; }
+.cd-card__top { display: flex; justify-content: space-between; align-items: center; gap: .75rem; }
+.cd-card__name { margin: 0; font-size: 1.1rem; font-weight: 700; color: var(--bk-ink); overflow-wrap: anywhere; }
+.cd-card__value { margin: 0; font-size: 1.6rem; font-weight: 700; letter-spacing: -.02em; color: var(--bk-ink); font-variant-numeric: tabular-nums; }
+
+.cd-form { max-width: 480px; }
+.cd-columns { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: 1rem; align-items: start; }
+
+@media (max-width: 767.98px) {
+    .cd-columns { grid-template-columns: 1fr; }
+    .cd-nav { width: 100%; }
+    .cd-nav .bk-btn { flex: 1; }
+}
